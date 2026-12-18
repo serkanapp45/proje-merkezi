@@ -2,24 +2,35 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>SA Proje Merkezi</title>
+  <meta name="description" content="Ekibin projeleri, yol haritaları ve görevleri tek bakışta.">
+  <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121210" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23191813'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='34' fill='%23f6f4ef' text-anchor='middle'%3ESA%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <header class="ust">
-    <a class="marka" href="#/"><span class="logo">SA</span> Proje Merkezi</a>
-    <nav class="menu">
-      <a href="#/" data-sayfa="genel">Genel Bakış</a>
-      <a href="#/gorevler" data-sayfa="gorevler">Görevler</a>
-      <a href="#/takvim" data-sayfa="takvim">Takvim</a>
-      <a href="#/ekip" data-sayfa="ekip">Ekip</a>
-    </nav>
+    <div class="ust-ic">
+      <a class="marka" href="#/">
+        <span class="marka-isaret">S</span>
+        <span>SA Proje Merkezi<small>Ekibin çalışma vitrini</small></span>
+      </a>
+      <nav class="menu">
+        <a href="#/" data-sayfa="genel">Genel Bakış</a>
+        <a href="#/gorevler" data-sayfa="gorevler">Görevler</a>
+        <a href="#/takvim" data-sayfa="takvim">Takvim</a>
+        <a href="#/ekip" data-sayfa="ekip">Ekip</a>
+      </nav>
+      <div class="canli" id="canli"><i></i><span>Canlı</span></div>
+    </div>
   </header>
   <main id="icerik"><p class="bos">Yükleniyor…</p></main>
   <footer class="alt" id="alt"></footer>
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>
