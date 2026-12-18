@@ -1,5 +1,5 @@
 {
- "guncelleme": "2026-12-18T15:58:08",
+ "guncelleme": "2026-12-18T16:30:38",
  "kisiler": [
   {
    "id": "6750523288",
@@ -9,8 +9,31 @@
    "renk": "#4f46e5"
   }
  ],
- "projeler": [],
+ "projeler": [
+  {
+   "id": "mezun-bilgilendirme",
+   "ad": "Mezunları Bilgilendirme ve Sisteme Dahil Etme",
+   "aciklama": "Mezunların bilgilendirilmesi ve sisteme dahil edilmesi çalışması",
+   "tur": "buyuk",
+   "durum": "aktif",
+   "sorumlu": "6750523288",
+   "baslangic": "2026-12-18",
+   "bitis": null,
+   "etiketler": [
+    "mezun"
+   ],
+   "asamalar": [],
+   "dosyalar": []
+  }
+ ],
  "isler": [],
  "hatirlatmalar": [],
- "akis": []
+ "akis": [
+  {
+   "kisi": "6750523288",
+   "proje": "mezun-bilgilendirme",
+   "metin": "'Mezunları Bilgilendirme ve Sisteme Dahil Etme' projesini başlattı",
+   "zaman": "2026-12-18T16:30:38"
+  }
+ ]
 }
