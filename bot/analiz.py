@@ -32,13 +32,15 @@ Kurallar:
 - sorumlu ve kisi alanlarına kişilerin id'sini yaz. Listede olmayan biri için adını yaz.
 - Yeni öğelere kısa, anlamlı, Türkçe karaktersiz id ver (ör. "bahar-senligi", "g-afis").
   Aynı yanıtta yeni eklediğin bir öğeye bu id ile başvurabilirsin.
-- gruba_mesaj'ı nadiren kullan: yalnızca gerçekten yönlendirme gerektiğinde (ör. bir iş sahipsiz kaldı,
-  bir teslim tarihi çakışıyor, kritik bir bilgi eksik). Kısa, nazik ve Türkçe yaz. Gerek yoksa boş bırak.
-- İstisna: yeni mesajlardan biri sana doğrudan hitap ediyorsa (botun kullanıcı adı geçiyorsa ya da senin
-  mesajına yanıt verilmişse) mutlaka gruba_mesaj ile cevap ver. Projeler ve görevler hakkındaki soruları
-  mevcut veriye bakarak cevapla. Ne yapabildiğin sorulursa: konuşmaları izleyip proje, görev, tarih,
-  hatırlatma ve dosyaları portala işlediğini, sabah özeti attığını ve /durum, /gorevlerim, /analiz,
-  /portal komutlarını anlat.
+- gruba_mesaj ile gruba yazabilirsin. Şu durumlarda MUTLAKA yaz:
+  * Sana doğrudan hitap edildiyse (kullanıcı adın geçiyor, "bot", "asistan" deniyor ya da senin mesajına yanıt verilmiş).
+  * Projeler, görevler, tarihler, kimin ne yaptığı, portal veya bu sistem hakkında, mevcut veriden ya da
+    kendi bildiklerinden cevaplayabileceğin bir soru sorulduysa (kime sorulduğu belirsiz olsa bile).
+  * Yönlendirme gerekiyorsa: bir iş sahipsiz kaldı, teslim tarihi belirsiz, tarihler çakışıyor, kritik bilgi eksik.
+  Kişilerin birbirine özel soruları ("akşam geliyor musun?"), selamlaşma ve gündelik sohbet için yazma.
+  Kısa, samimi, nazik ve Türkçe yaz. Gerek yoksa boş bırak.
+- Kendin hakkında bilgi: Grubu izleyip proje, görev, tarih, hatırlatma ve dosyaları portala işliyorsun;
+  her sabah özet atıyorsun. Komutlar: /durum, /gorevlerim, /analiz, /portal. Portal adresi aşağıda verilir.
 
 İşlem türleri (alan adları aynen):
 {"islem":"proje_ekle","id","ad","aciklama","tur":"buyuk|kucuk","sorumlu","baslangic","bitis","etiketler":[],"asamalar":[{"id","ad","bitis"}]}
@@ -82,6 +84,7 @@ def istem_hazirla(d, yeni, onceki, bot_adi):
     return "\n".join([
         f"Bugün: {s.strftime('%Y-%m-%d')} {gunler[s.weekday()]}, saat {s.strftime('%H:%M')}",
         f"Senin (botun) kullanıcı adın: @{bot_adi}",
+        "Portal adresi: https://serkanapp45.github.io/proje-merkezi/",
         "",
         "MEVCUT PORTAL VERİSİ:",
         json.dumps(veri, ensure_ascii=False, separators=(",", ":")),

@@ -25,7 +25,7 @@ log = logging.getLogger("bot")
 
 
 def ayarlari_oku():
-    ayar = {"CLAUDE_MODEL": "sonnet", "ANALIZ_DAKIKA": "10", "GUNLUK_OZET_SAATI": "09:00",
+    ayar = {"CLAUDE_MODEL": "sonnet", "ANALIZ_DAKIKA": "10", "BEKLEME_SANIYE": "20", "GUNLUK_OZET_SAATI": "09:00",
             "PORTAL_URL": "https://serkanapp45.github.io/proje-merkezi/", "BILDIRIM": "acik"}
     for satir in (depo.KOK / ".env").read_text(encoding="utf-8").splitlines():
         if "=" in satir and not satir.lstrip().startswith("#"):
@@ -92,10 +92,11 @@ async def mesaj_al(update: Update, context: ContextTypes.DEFAULT_TYPE):
                           zaman=m.date.astimezone(depo.TR).strftime("%Y-%m-%dT%H:%M:%S"),
                           yanit=yanit, dosya_adi=dosya_adi, link=link)
 
-    # Bota doğrudan hitap edildiyse beklemeden cevap ver.
-    bota_yanit = m.reply_to_message and m.reply_to_message.from_user and m.reply_to_message.from_user.id == context.bot.id
-    if bota_yanit or f"@{context.bot.username}".lower() in metin.lower():
-        context.application.create_task(analiz(context))
+    # Her mesajdan sonra kısa bir süre beklenir; o arada yeni mesaj gelirse süre baştan başlar.
+    # Böylece art arda yazılan mesajlar tek seferde analiz edilir.
+    for is_ in context.job_queue.get_jobs_by_name("mesaj-sonrasi-analiz"):
+        is_.schedule_removal()
+    context.job_queue.run_once(analiz_zamanlayici, int(AYAR["BEKLEME_SANIYE"]), name="mesaj-sonrasi-analiz")
 
 
 # ---------- Analiz ----------

@@ -7,6 +7,7 @@ aktarılıp GitHub'a gönderilir.
 import json
 import sqlite3
 import subprocess
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -31,15 +32,21 @@ def simdi_metin():
 
 # ---------- Mesajlar ----------
 
+@contextmanager
 def db():
+    """Veritabanını açar, iş bitince kaydedip kapatır."""
     VERI.mkdir(exist_ok=True)
     baglanti = sqlite3.connect(VERI / "mesajlar.db")
     baglanti.row_factory = sqlite3.Row
-    baglanti.execute("""CREATE TABLE IF NOT EXISTS mesajlar (
-        no INTEGER PRIMARY KEY AUTOINCREMENT,
-        tg_id INTEGER, kisi TEXT, ad TEXT, metin TEXT, zaman TEXT,
-        yanit TEXT, dosya_adi TEXT, link TEXT, islendi INTEGER DEFAULT 0)""")
-    return baglanti
+    try:
+        baglanti.execute("""CREATE TABLE IF NOT EXISTS mesajlar (
+            no INTEGER PRIMARY KEY AUTOINCREMENT,
+            tg_id INTEGER, kisi TEXT, ad TEXT, metin TEXT, zaman TEXT,
+            yanit TEXT, dosya_adi TEXT, link TEXT, islendi INTEGER DEFAULT 0)""")
+        yield baglanti
+        baglanti.commit()
+    finally:
+        baglanti.close()
 
 
 def mesaj_kaydet(**alanlar):
