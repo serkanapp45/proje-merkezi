@@ -1,147 +1,16 @@
 {
-  "guncelleme": "2026-12-18T15:30:00",
-  "ornek": true,
-  "kisiler": [
-    { "id": "elif", "ad": "Elif Yılmaz", "rol": "Koordinatör", "renk": "#4f46e5" },
-    { "id": "mert", "ad": "Mert Kaya", "rol": "Tasarım", "renk": "#0891b2" },
-    { "id": "zeynep", "ad": "Zeynep Demir", "rol": "İçerik", "renk": "#db2777" },
-    { "id": "can", "ad": "Can Öztürk", "rol": "Teknik", "renk": "#16a34a" },
-    { "id": "ayse", "ad": "Ayşe Arslan", "rol": "Organizasyon", "renk": "#ea580c" },
-    { "id": "burak", "ad": "Burak Şahin", "rol": "Bütçe ve tedarik", "renk": "#7c3aed" }
-  ],
-  "projeler": [
-    {
-      "id": "bahar-senligi",
-      "ad": "Bahar Şenliği 2027",
-      "aciklama": "Nisan sonundaki şenliğin program, stant, sahne ve tanıtım hazırlıkları.",
-      "tur": "buyuk",
-      "durum": "aktif",
-      "sorumlu": "ayse",
-      "baslangic": "2026-11-20",
-      "bitis": "2027-04-25",
-      "etiketler": ["etkinlik", "tanıtım"],
-      "asamalar": [
-        {
-          "id": "a1", "ad": "Fikir ve kapsam", "durum": "tamamlandi", "bitis": "2026-12-05",
-          "gorevler": [
-            { "id": "g1", "baslik": "Tema önerilerini topla", "sorumlu": "zeynep", "durum": "tamamlandi", "bitis": "2026-11-28" },
-            { "id": "g2", "baslik": "Tarih ve mekânı netleştir", "sorumlu": "ayse", "durum": "tamamlandi", "bitis": "2026-12-04" }
-          ]
-        },
-        {
-          "id": "a2", "ad": "Planlama ve bütçe", "durum": "devam", "bitis": "2027-01-15",
-          "gorevler": [
-            { "id": "g3", "baslik": "Stant listesini çıkar", "sorumlu": "ayse", "durum": "devam", "bitis": "2026-12-20",
-              "altgorevler": [
-                { "baslik": "Kulüplere form gönder", "durum": "tamamlandi" },
-                { "baslik": "Gelen başvuruları listele", "durum": "yapilacak" }
-              ] },
-            { "id": "g4", "baslik": "Ses ve sahne teklifleri al", "sorumlu": "burak", "durum": "yapilacak", "bitis": "2026-12-16" },
-            { "id": "g5", "baslik": "Taslak bütçe tablosu", "sorumlu": "burak", "durum": "yapilacak", "bitis": "2027-01-08" }
-          ]
-        },
-        {
-          "id": "a3", "ad": "Tanıtım", "durum": "bekliyor", "bitis": "2027-03-30",
-          "gorevler": [
-            { "id": "g6", "baslik": "Afiş ve sosyal medya görselleri", "sorumlu": "mert", "durum": "yapilacak", "bitis": "2027-03-01" },
-            { "id": "g7", "baslik": "Davet metni", "sorumlu": "zeynep", "durum": "yapilacak", "bitis": "2027-03-10" }
-          ]
-        },
-        { "id": "a4", "ad": "Şenlik günü", "durum": "bekliyor", "bitis": "2027-04-25", "gorevler": [] }
-      ],
-      "dosyalar": [
-        { "ad": "tema-onerileri.pdf", "ekleyen": "zeynep", "tarih": "2026-11-28" },
-        { "ad": "mekan-plani.jpg", "ekleyen": "ayse", "tarih": "2026-12-04" }
-      ]
-    },
-    {
-      "id": "web-sitesi",
-      "ad": "Web Sitesi Yenileme",
-      "aciklama": "Kurum sitesinin yeni tasarımı, içerik taşıma ve yayına alma.",
-      "tur": "buyuk",
-      "durum": "aktif",
-      "sorumlu": "can",
-      "baslangic": "2026-10-01",
-      "bitis": "2027-02-01",
-      "etiketler": ["dijital"],
-      "asamalar": [
-        {
-          "id": "w1", "ad": "Tasarım", "durum": "tamamlandi", "bitis": "2026-11-15",
-          "gorevler": [
-            { "id": "w1g1", "baslik": "Ana sayfa taslağı", "sorumlu": "mert", "durum": "tamamlandi", "bitis": "2026-10-25" },
-            { "id": "w1g2", "baslik": "Renk ve yazı tipi seçimi", "sorumlu": "mert", "durum": "tamamlandi", "bitis": "2026-11-10" }
-          ]
-        },
-        {
-          "id": "w2", "ad": "Geliştirme", "durum": "devam", "bitis": "2027-01-10",
-          "gorevler": [
-            { "id": "w2g1", "baslik": "Sayfa şablonlarını kodla", "sorumlu": "can", "durum": "tamamlandi", "bitis": "2026-12-10" },
-            { "id": "w2g2", "baslik": "Duyurular bölümü", "sorumlu": "can", "durum": "devam", "bitis": "2026-12-22" },
-            { "id": "w2g3", "baslik": "Mobil uyum testleri", "sorumlu": "elif", "durum": "yapilacak", "bitis": "2027-01-05" }
-          ]
-        },
-        {
-          "id": "w3", "ad": "İçerik taşıma", "durum": "devam", "bitis": "2027-01-20",
-          "gorevler": [
-            { "id": "w3g1", "baslik": "Eski sayfalardaki metinleri gözden geçir", "sorumlu": "zeynep", "durum": "devam", "bitis": "2026-12-30" }
-          ]
-        },
-        { "id": "w4", "ad": "Yayın", "durum": "bekliyor", "bitis": "2027-02-01", "gorevler": [] }
-      ],
-      "dosyalar": [
-        { "ad": "anasayfa-taslak-v3.png", "ekleyen": "mert", "tarih": "2026-11-02" }
-      ]
-    },
-    {
-      "id": "yillik",
-      "ad": "Dönem Sonu Yıllığı",
-      "aciklama": "Fotoğraf arşivi, yazılar ve baskıya hazırlık.",
-      "tur": "buyuk",
-      "durum": "beklemede",
-      "sorumlu": "zeynep",
-      "baslangic": "2027-01-15",
-      "bitis": "2027-05-30",
-      "asamalar": [
-        { "id": "y1", "ad": "Fotoğraf toplama", "durum": "bekliyor", "gorevler": [] },
-        { "id": "y2", "ad": "Yazılar", "durum": "bekliyor", "gorevler": [] },
-        { "id": "y3", "ad": "Mizanpaj ve baskı", "durum": "bekliyor", "gorevler": [] }
-      ]
-    },
-    {
-      "id": "kis-bulteni",
-      "ad": "Kış Bülteni",
-      "aciklama": "Aralık ayı haberlerinin derlendiği tek sayfalık bülten.",
-      "tur": "kucuk",
-      "durum": "tamamlandi",
-      "sorumlu": "zeynep",
-      "bitis": "2026-12-12",
-      "asamalar": [
-        {
-          "id": "k1", "ad": "Hazırlık", "durum": "tamamlandi",
-          "gorevler": [
-            { "id": "k1g1", "baslik": "Haberleri derle", "sorumlu": "zeynep", "durum": "tamamlandi", "bitis": "2026-12-08" },
-            { "id": "k1g2", "baslik": "Sayfa düzeni", "sorumlu": "mert", "durum": "tamamlandi", "bitis": "2026-12-11" }
-          ]
-        }
-      ]
-    }
-  ],
-  "isler": [
-    { "id": "i1", "baslik": "Toplantı odasını cuma için ayırt", "sorumlu": "elif", "durum": "yapilacak", "bitis": "2026-12-19" },
-    { "id": "i2", "baslik": "Projektör kablosunu değiştir", "sorumlu": "can", "durum": "tamamlandi", "bitis": "2026-12-15" },
-    { "id": "i3", "baslik": "Yeni gelen üyelere grup kurallarını ilet", "sorumlu": "elif", "durum": "devam", "bitis": "2026-12-21" }
-  ],
-  "hatirlatmalar": [
-    { "id": "h1", "metin": "Haftalık değerlendirme toplantısı", "zaman": "2026-12-19T15:00:00" },
-    { "id": "h2", "metin": "Sahne teklifleri için son gün", "zaman": "2026-12-23T12:00:00" },
-    { "id": "h3", "metin": "Yarıyıl planlama buluşması", "zaman": "2027-01-12T10:00:00" }
-  ],
-  "akis": [
-    { "zaman": "2026-12-18T14:12:00", "kisi": "ayse", "proje": "bahar-senligi", "metin": "kulüplere stant başvuru formunu gönderdi" },
-    { "zaman": "2026-12-18T11:40:00", "kisi": "can", "proje": "web-sitesi", "metin": "duyurular bölümüne başladı" },
-    { "zaman": "2026-12-17T16:05:00", "kisi": "can", "metin": "projektör kablosunu değiştirdi" },
-    { "zaman": "2026-12-12T09:30:00", "kisi": "zeynep", "proje": "kis-bulteni", "metin": "Kış Bülteni'ni tamamladı" },
-    { "zaman": "2026-12-10T17:20:00", "kisi": "can", "proje": "web-sitesi", "metin": "sayfa şablonlarını bitirdi" },
-    { "zaman": "2026-12-04T13:00:00", "kisi": "ayse", "proje": "bahar-senligi", "metin": "mekân planını yükledi" }
-  ]
+ "guncelleme": "2026-12-18T15:58:08",
+ "kisiler": [
+  {
+   "id": "6750523288",
+   "ad": "Serkan AYDIN",
+   "kullanici": null,
+   "rol": "",
+   "renk": "#4f46e5"
+  }
+ ],
+ "projeler": [],
+ "isler": [],
+ "hatirlatmalar": [],
+ "akis": []
 }
