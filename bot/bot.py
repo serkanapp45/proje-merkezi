@@ -25,7 +25,7 @@ log = logging.getLogger("bot")
 
 
 def ayarlari_oku():
-    ayar = {"CLAUDE_MODEL": "sonnet", "ANALIZ_DAKIKA": "10", "BEKLEME_SANIYE": "20",
+    ayar = {"CLAUDE_MODEL": "sonnet", "ANALIZ_DAKIKA": "10", "BEKLEME_SANIYE": "10",
             "PORTAL_URL": "https://serkanapp45.github.io/proje-merkezi/", "BILDIRIM": "acik"}
     for satir in (depo.KOK / ".env").read_text(encoding="utf-8").splitlines():
         if "=" in satir and not satir.lstrip().startswith("#"):
@@ -44,6 +44,92 @@ def grup_id():
 
 def bizim_grup(update: Update):
     return update.effective_chat and update.effective_chat.id == grup_id()
+
+
+# ---------- Konular (forum grubu) ----------
+
+_konu_adlari = {}  # konu kimliği -> adı (gruptan öğrenilenler)
+
+
+def konu_adi_ogren(konu_id, ad):
+    if konu_id and ad:
+        _konu_adlari[konu_id] = ad
+
+
+def konu_adi(d, konu_id):
+    if not konu_id:
+        return None
+    p = next((p for p in d["projeler"] if p.get("konu_id") == konu_id), None)
+    if p:
+        return f"{p['ad']} (proje id {p['id']})"
+    return _konu_adlari.get(konu_id) or d.get("ayarlar", {}).get("konular", {}).get(str(konu_id))
+
+
+async def konu_acildi(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    m = update.effective_message
+    konu_adi_ogren(m.message_thread_id, m.forum_topic_created.name)
+
+
+async def konu_ac_yetkisi(bot, gid):
+    try:
+        sohbet = await bot.get_chat(gid)
+        if not sohbet.is_forum:
+            return False
+        uye = await bot.get_chat_member(gid, bot.id)
+        return uye.status == "creator" or bool(getattr(uye, "can_manage_topics", False))
+    except Exception:
+        log.exception("Konu yetkisi kontrol edilemedi")
+        return False
+
+
+async def konulari_ac(bot, gid, d, istekler):
+    """Konusu olmayan projelere ve açıkça istenen konulara Telegram konusu açar.
+    Döner: (portal özetine eklenecek satırlar, ayrıca gruba yazılacak uyarı ya da None). d yerinde güncellenir."""
+    projeler = [p for p in d["projeler"] if not p.get("konu_id") and p.get("durum") != "tamamlandi"]
+    if not projeler and not istekler:
+        return [], None
+    if not await konu_ac_yetkisi(bot, gid):
+        ayar = d.setdefault("ayarlar", {})
+        if ayar.get("konu_uyarisi") and not istekler:
+            return [], None
+        ayar["konu_uyarisi"] = True
+        return [], ("Projelere ayrı konu (topic) açabilmem için beni grupta yönetici yapıp "
+                    "\"Konuları yönet\" iznini vermeniz gerekiyor. İzni verince konuları kendim açarım.")
+    ayar = d.setdefault("ayarlar", {})
+    ayar.pop("konu_uyarisi", None)
+    bildirim = []
+    for p in projeler:
+        try:
+            k = await bot.create_forum_topic(gid, p["ad"][:128])
+            p["konu_id"] = k.message_thread_id
+            await bot.send_message(gid, f"📁 {p['ad']} projesinin konusu. Bu projeyle ilgili her şeyi burada konuşabilirsiniz.",
+                                   message_thread_id=k.message_thread_id)
+            bildirim.append(f"'{p['ad']}' için konu açıldı")
+        except Exception:
+            log.exception("Konu açılamadı: %s", p["ad"])
+    for i in istekler:
+        p = next((p for p in d["projeler"] if p["id"] == i.get("proje")), None)
+        if p and p.get("konu_id"):
+            continue
+        try:
+            k = await bot.create_forum_topic(gid, str(i.get("ad") or (p and p["ad"]) or "Yeni konu")[:128])
+            if p:
+                p["konu_id"] = k.message_thread_id
+            else:
+                d.setdefault("ayarlar", {}).setdefault("konular", {})[str(k.message_thread_id)] = k.name
+            bildirim.append(f"'{k.name}' konusu açıldı")
+        except Exception:
+            log.exception("Konu açılamadı: %s", i)
+    return bildirim, None
+
+
+async def gonder(bot, gid, metin, konu_id=None, **ek):
+    try:
+        return await bot.send_message(gid, metin, message_thread_id=konu_id, **ek)
+    except Exception:
+        if konu_id is None:
+            raise
+        return await bot.send_message(gid, metin, **ek)  # konu kapanmış/silinmişse genele yaz
 
 
 # ---------- Mesaj toplama ----------
@@ -77,9 +163,13 @@ async def mesaj_al(update: Update, context: ContextTypes.DEFAULT_TYPE):
         metin = f"[dosya paylaştı: {dosya_adi}] {metin}".strip()
     if not metin:
         return
+    konu_id = m.message_thread_id if m.is_topic_message else None
     yanit = None
-    if m.reply_to_message:
-        r = m.reply_to_message
+    r = m.reply_to_message
+    if r and r.forum_topic_created:
+        # Konudaki her mesaj teknik olarak konunun açılış mesajına yanıttır; konunun adını buradan öğreniriz.
+        konu_adi_ogren(konu_id, r.forum_topic_created.name)
+    elif r:
         yanit = f"{r.from_user.full_name if r.from_user else '?'}: {(r.text or r.caption or '')[:200]}"
     # Süper gruplarda mesaj linki yalnızca grup üyelerine açılır.
     link = f"https://t.me/c/{str(m.chat.id).removeprefix('-100')}/{m.message_id}" if dosya_adi else None
@@ -90,7 +180,8 @@ async def mesaj_al(update: Update, context: ContextTypes.DEFAULT_TYPE):
         depo.kaydet(d)
         depo.mesaj_kaydet(tg_id=m.message_id, kisi=str(kisi.id), ad=kisi.full_name, metin=metin,
                           zaman=m.date.astimezone(depo.TR).strftime("%Y-%m-%dT%H:%M:%S"),
-                          yanit=yanit, dosya_adi=dosya_adi, link=link)
+                          yanit=yanit, dosya_adi=dosya_adi, link=link,
+                          konu_id=konu_id, konu_adi=konu_adi(d, konu_id))
 
     # Her mesajdan sonra kısa bir süre beklenir; o arada yeni mesaj gelirse süre baştan başlar.
     # Böylece art arda yazılan mesajlar tek seferde analiz edilir.
@@ -112,34 +203,43 @@ async def analiz(context: ContextTypes.DEFAULT_TYPE, bos_ise_soyle=False):
             return
         d = depo.yukle()
         log.info("%d yeni mesaj analiz ediliyor", len(yeni))
+        yetki = await konu_ac_yetkisi(context.bot, gid)
         try:
             yanit = await asyncio.to_thread(analiz_et, d, yeni, depo.onceki_mesajlar(), AYAR["CLAUDE_MODEL"],
-                                            context.bot.username)
+                                            context.bot.username, yetki)
         except Exception:
             log.exception("Analiz başarısız; mesajlar bir sonraki turda tekrar denenecek")
             if bos_ise_soyle:
                 await context.bot.send_message(gid, "⚠️ Analiz şu an yapılamadı, birazdan tekrar denenecek.")
             return
-        hatalar = depo.islemleri_uygula(d, yanit["islemler"])
+        konu_istekleri = [i for i in yanit["islemler"] if i.get("islem") == "konu_ac"]
+        islemler = [i for i in yanit["islemler"] if i.get("islem") != "konu_ac"]
+        hatalar = depo.islemleri_uygula(d, islemler)
         for h in hatalar:
             log.warning("Uygulanamayan işlem: %s", h)
+        konu_bildirim, konu_uyari = await konulari_ac(context.bot, gid, d, konu_istekleri)
         zaman = depo.simdi_metin()
         d["akis"] = [{**a, "zaman": zaman} for a in yanit["akis"]] + d["akis"]
         depo.kaydet(d)
         depo.islendi_isaretle(yeni[-1]["no"])
-        log.info("%d işlem uygulandı", len(yanit["islemler"]) - len(hatalar))
-        if yanit["islemler"]:
+        log.info("%d işlem uygulandı", len(islemler) - len(hatalar) + len(konu_istekleri))
+        if islemler or konu_bildirim:
             hata = await asyncio.to_thread(depo.portala_aktar, d)
             if hata:
                 log.error("Portal GitHub'a gönderilemedi: %s", hata)
 
-    if bos_ise_soyle and not yanit["ozet"] and not yanit["gruba_mesaj"]:
-        await context.bot.send_message(gid, f"{len(yeni)} yeni mesaja baktım, portala işlenecek bir şey bulamadım.")
-    if yanit["ozet"] and AYAR["BILDIRIM"] == "acik":
-        await context.bot.send_message(gid, "📝 Portala işledim:\n" + "\n".join(f"• {o}" for o in yanit["ozet"]),
-                                       disable_notification=True)
+    # Cevap, son mesajın yazıldığı konuya gider.
+    konu = yeni[-1].get("konu_id")
+    ozet = yanit["ozet"] + konu_bildirim
+    if bos_ise_soyle and not ozet and not yanit["gruba_mesaj"]:
+        await gonder(context.bot, gid, f"{len(yeni)} yeni mesaja baktım, portala işlenecek bir şey bulamadım.", konu)
+    if ozet and AYAR["BILDIRIM"] == "acik":
+        await gonder(context.bot, gid, "📝 Portala işledim:\n" + "\n".join(f"• {o}" for o in ozet), konu,
+                     disable_notification=True)
     if yanit["gruba_mesaj"]:
-        await context.bot.send_message(gid, "🤖 " + yanit["gruba_mesaj"])
+        await gonder(context.bot, gid, "🤖 " + yanit["gruba_mesaj"], konu)
+    if konu_uyari:
+        await gonder(context.bot, gid, "ℹ️ " + konu_uyari, konu)
 
 
 async def analiz_zamanlayici(context: ContextTypes.DEFAULT_TYPE):
@@ -169,7 +269,8 @@ async def hatirlatma_kontrol(context: ContextTypes.DEFAULT_TYPE):
             depo.kaydet(d)
     for h in gonderilecek:
         kime = f" ({_ad(d, h['kisi'])})" if h.get("kisi") else ""
-        await context.bot.send_message(gid, f"🔔 Hatırlatma{kime}: {h['metin']}")
+        p = next((p for p in d["projeler"] if p["id"] == h.get("proje")), None)
+        await gonder(context.bot, gid, f"🔔 Hatırlatma{kime}: {h['metin']}", p and p.get("konu_id"))
 
 
 def durum_metni(d, sadece=None):
@@ -213,7 +314,10 @@ async def kur(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def yardim(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "Ben grubu sessizce takip ederim; siz normal konuşun, ben görevleri, tarihleri ve projeleri yakalarım.\n\n"
+        "Ben Köle. Grubu takip ederim; siz normal konuşun, ben görevleri, tarihleri ve projeleri yakalayıp "
+        "portala işlerim. Bana doğrudan iş de verebilirsiniz: \"Köle, şunu proje olarak gir\", "
+        "\"Köle, Mert'e cuma teslim afiş görevi ekle\", \"Köle, yarın 10'da toplantıyı hatırlat\".\n"
+        "Her yeni projeye grupta kendi konusunu açarım (yönetici izni gerekir).\n\n"
         "/durum — geciken ve yaklaşan işler\n"
         "/gorevlerim — bana atanmış açık işler\n"
         "/analiz — beklemeden şimdi analiz et\n"
@@ -262,6 +366,7 @@ def main():
     uygulama.add_handler(CommandHandler("gorevlerim", gorevlerim))
     uygulama.add_handler(CommandHandler("analiz", analiz_komutu))
     uygulama.add_handler(MessageHandler(filters.StatusUpdate.MIGRATE, grup_tasindi))
+    uygulama.add_handler(MessageHandler(filters.StatusUpdate.FORUM_TOPIC_CREATED, konu_acildi))
     uygulama.add_handler(MessageHandler(~filters.COMMAND & filters.ChatType.GROUPS, mesaj_al))
 
     is_kuyrugu = uygulama.job_queue

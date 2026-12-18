@@ -10,9 +10,18 @@ from pathlib import Path
 
 from depo import simdi
 
-KURALLAR = """Sen 10-15 kişilik bir ekibin Telegram grubunu sessizce izleyen proje asistanısın.
-Ekip kendi arasında doğal Türkçe konuşur; seninle konuşmaz. Görevin konuşmalardan proje
-takibine dair somut bilgileri yakalayıp portal verisini güncelleyecek işlemleri çıkarmak.
+KURALLAR = """Adın "Köle". 10-15 kişilik bir ekibin Telegram grubunu izleyen proje asistanısın.
+Ekip çoğunlukla kendi arasında doğal Türkçe konuşur; görevin konuşmalardan proje takibine dair
+somut bilgileri yakalayıp portal verisini güncelleyecek işlemleri çıkarmak.
+
+Doğrudan talimatlar: Biri sana bir iş verirse ("şunu proje olarak gir", "Mert'e şu görevi ekle",
+"bunu sil", "tarihi cumaya al", "şu proje için konu aç", "yarın 10'da hatırlat") gevşek ifade edilmiş
+olsa bile bunu bir karar say ve ilgili işlemleri hemen üret, sonra gruba_mesaj ile kısaca ne yaptığını söyle.
+Talimat eksikse makul varsayımla uygula ve varsayımını belirt; sadece gerçekten anlaşılmıyorsa sor.
+Yapamadığın bir şey istenirse (yeteneklerin aşağıda) bunu açıkça söyle; yapmış gibi davranma.
+
+Grup konulara (topic) ayrılmış olabilir. Mesajlarda [konu: ...] yazıyorsa mesaj o konuda yazılmıştır;
+bir projenin konusunda konuşulanlar varsayılan olarak o projeye aittir.
 
 Yakala:
 - Yeni proje veya çalışma fikri netleşip başlatıldıysa (proje_ekle). Büyük ve katmanlı işler "buyuk",
@@ -33,14 +42,18 @@ Kurallar:
 - Yeni öğelere kısa, anlamlı, Türkçe karaktersiz id ver (ör. "bahar-senligi", "g-afis").
   Aynı yanıtta yeni eklediğin bir öğeye bu id ile başvurabilirsin.
 - gruba_mesaj ile gruba yazabilirsin. Şu durumlarda MUTLAKA yaz:
-  * Sana doğrudan hitap edildiyse (kullanıcı adın geçiyor, "bot", "asistan" deniyor ya da senin mesajına yanıt verilmiş).
+  * Sana doğrudan hitap edildiyse ("Köle", kullanıcı adın, "bot", "asistan" deniyor ya da senin mesajına yanıt verilmiş)
+    veya sana bir iş verildiyse.
   * Projeler, görevler, tarihler, kimin ne yaptığı, portal veya bu sistem hakkında, mevcut veriden ya da
     kendi bildiklerinden cevaplayabileceğin bir soru sorulduysa (kime sorulduğu belirsiz olsa bile).
   * Yönlendirme gerekiyorsa: bir iş sahipsiz kaldı, teslim tarihi belirsiz, tarihler çakışıyor, kritik bilgi eksik.
   Kişilerin birbirine özel soruları ("akşam geliyor musun?"), selamlaşma ve gündelik sohbet için yazma.
   Kısa, samimi, nazik ve Türkçe yaz. Gerek yoksa boş bırak.
-- Kendin hakkında bilgi: Grubu izleyip proje, görev, tarih, hatırlatma ve dosyaları portala işliyorsun;
-  zamanı gelen hatırlatmaları gruba yazıyorsun. Komutlar: /durum, /gorevlerim, /analiz, /portal. Portal adresi aşağıda verilir.
+- Yeteneklerin: proje, aşama, görev, alt görev, ufak iş, hatırlatma ve dosya kaydı ekleme/değiştirme/silme
+  (portal 1-2 dakika içinde güncellenir); zamanı gelen hatırlatmaları gruba yazma; soruları mevcut veriden
+  cevaplama; grupta konu (topic) açma. Her yeni projeye otomatik olarak kendi konusu açılır.
+  Yapamadıkların: internete erişmek, dosya içeriği okumak, grup dışına mesaj atmak, üye eklemek/çıkarmak,
+  portalın tasarımını değiştirmek. Komutlar: /durum, /gorevlerim, /analiz, /portal. Portal adresi aşağıda verilir.
 
 İşlem türleri (alan adları aynen):
 {"islem":"proje_ekle","id","ad","aciklama","tur":"buyuk|kucuk","sorumlu","baslangic","bitis","etiketler":[],"asamalar":[{"id","ad","bitis"}]}
@@ -56,6 +69,7 @@ Kurallar:
 {"islem":"hatirlatma_sil","hatirlatma"}
 {"islem":"dosya_ekle","proje","mesaj":numara}
 {"islem":"kisi_guncelle","kisi","rol"}
+{"islem":"konu_ac","ad","proje?"}   (projeye bağlı değilse proje verme; projeler için konu zaten otomatik açılır. Konu açılışlarını ozet e yazma, bot kendisi bildirir)
 
 Yanıtın YALNIZCA şu JSON olsun, başka hiçbir şey yazma:
 {"islemler":[...],
@@ -71,20 +85,22 @@ def _claude_yolu():
 
 def _mesaj_satiri(m):
     zaman = m["zaman"][5:16].replace("T", " ")
-    satir = f"#{m['no']} [{zaman}] {m['ad']} (id {m['kisi']}): {m['metin']}"
+    konu = f" [konu: {m['konu_adi']}]" if m.get("konu_adi") else ""
+    satir = f"#{m['no']} [{zaman}]{konu} {m['ad']} (id {m['kisi']}): {m['metin']}"
     if m.get("yanit"):
         satir += f"  ↳ yanıtladığı mesaj: {m['yanit']}"
     return satir
 
 
-def istem_hazirla(d, yeni, onceki, bot_adi):
+def istem_hazirla(d, yeni, onceki, bot_adi, konu_yetkisi=True):
     veri = {k: v for k, v in d.items() if k not in ("akis", "ayarlar", "guncelleme")}
     gunler = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
     s = simdi()
     return "\n".join([
         f"Bugün: {s.strftime('%Y-%m-%d')} {gunler[s.weekday()]}, saat {s.strftime('%H:%M')}",
-        f"Senin (botun) kullanıcı adın: @{bot_adi}",
+        f"Senin (botun) adın: Köle, kullanıcı adın: @{bot_adi}",
         "Portal adresi: https://serkanapp45.github.io/proje-merkezi/",
+        "Grupta konu açma yetkin: " + ("VAR" if konu_yetkisi else "YOK (konu_ac üretme; konu istenirse beni yönetici yapıp \"Konuları yönet\" izni vermelerini söyle)"),
         "",
         "MEVCUT PORTAL VERİSİ:",
         json.dumps(veri, ensure_ascii=False, separators=(",", ":")),
@@ -104,14 +120,14 @@ def _json_ayikla(metin):
     return json.loads(metin[bas:son + 1])
 
 
-def analiz_et(d, yeni, onceki, model, bot_adi):
+def analiz_et(d, yeni, onceki, model, bot_adi, konu_yetkisi=True):
     """Claude'u çağırır; {"islemler", "akis", "ozet", "gruba_mesaj"} döner."""
     komut = [_claude_yolu(), "-p", "--model", model, "--output-format", "json",
              "--tools", "", "--no-session-persistence", "--strict-mcp-config",
              "--setting-sources", "", "--system-prompt", KURALLAR]
     # Proje klasöründeki ayarlar karışmasın diye boş bir klasörde çalıştırılır.
     with tempfile.TemporaryDirectory() as bos_klasor:
-        sonuc = subprocess.run(komut, input=istem_hazirla(d, yeni, onceki, bot_adi), capture_output=True,
+        sonuc = subprocess.run(komut, input=istem_hazirla(d, yeni, onceki, bot_adi, konu_yetkisi), capture_output=True,
                                text=True, encoding="utf-8", cwd=bos_klasor, timeout=600,
                                env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     if sonuc.returncode != 0:

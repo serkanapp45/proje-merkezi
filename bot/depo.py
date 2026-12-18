@@ -43,6 +43,11 @@ def db():
             no INTEGER PRIMARY KEY AUTOINCREMENT,
             tg_id INTEGER, kisi TEXT, ad TEXT, metin TEXT, zaman TEXT,
             yanit TEXT, dosya_adi TEXT, link TEXT, islendi INTEGER DEFAULT 0)""")
+        # Konulu (forum) gruplarda mesajın yazıldığı konu
+        sutunlar = {r[1] for r in baglanti.execute("PRAGMA table_info(mesajlar)")}
+        if "konu_id" not in sutunlar:
+            baglanti.execute("ALTER TABLE mesajlar ADD COLUMN konu_id INTEGER")
+            baglanti.execute("ALTER TABLE mesajlar ADD COLUMN konu_adi TEXT")
         yield baglanti
         baglanti.commit()
     finally:
@@ -50,9 +55,10 @@ def db():
 
 
 def mesaj_kaydet(**alanlar):
+    alanlar = {"konu_id": None, "konu_adi": None, **alanlar}
     with db() as b:
-        b.execute("INSERT INTO mesajlar (tg_id, kisi, ad, metin, zaman, yanit, dosya_adi, link) "
-                  "VALUES (:tg_id, :kisi, :ad, :metin, :zaman, :yanit, :dosya_adi, :link)", alanlar)
+        b.execute("INSERT INTO mesajlar (tg_id, kisi, ad, metin, zaman, yanit, dosya_adi, link, konu_id, konu_adi) "
+                  "VALUES (:tg_id, :kisi, :ad, :metin, :zaman, :yanit, :dosya_adi, :link, :konu_id, :konu_adi)", alanlar)
 
 
 def islenmemis_mesajlar():
