@@ -6,7 +6,7 @@ body.giris-acik .kabuk { visibility: hidden; }
 .giris {
   position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
   padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
-  background: radial-gradient(ellipse at 50% 40%, #2b2470 0%, #141238 60%, #0a0a1f 100%);
+  background: radial-gradient(ellipse at 50% 40%, #16304a 0%, #0b1724 60%, #060c14 100%);
   overflow-y: auto; transition: opacity .5s ease;
 }
 .giris[hidden] { display: none; }
@@ -21,8 +21,8 @@ body.giris-acik .kabuk { visibility: hidden; }
 .giris-video.oynuyor iframe { opacity: 1; }
 .giris-video::after {
   content: ""; position: absolute; inset: 0;
-  background: radial-gradient(ellipse at center, rgba(10, 10, 31, .2) 0%, rgba(10, 10, 31, .66) 100%),
-              linear-gradient(180deg, rgba(40, 34, 130, .25), rgba(8, 40, 50, .4));
+  background: radial-gradient(ellipse at center, rgba(6, 12, 20, .2) 0%, rgba(6, 12, 20, .66) 100%),
+              linear-gradient(180deg, rgba(15, 35, 60, .25), rgba(8, 40, 50, .4));
 }
 
 .giris-kart {
@@ -55,7 +55,7 @@ body.giris-acik .kabuk { visibility: hidden; }
 .giris-dugme {
   width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   padding: 14px 20px; border: 0; border-radius: 99px; cursor: pointer; font-size: 15px; font-weight: 700; color: #fff;
-  background: var(--vurgu-degrade); box-shadow: var(--koyu-golge), 0 10px 24px -10px rgba(36, 30, 120, .6); transition: transform .15s;
+  background: var(--vurgu-degrade); box-shadow: var(--koyu-golge), 0 10px 24px -10px rgba(15, 30, 50, .6); transition: transform .15s;
 }
 .giris-dugme:hover { transform: translateY(-1px); }
 .giris-dugme svg { width: 18px; height: 18px; }
@@ -64,8 +64,8 @@ body.giris-acik .kabuk { visibility: hidden; }
 /* Açılış: dört logo köşelerden gelip ortada birleşir, ışık halkası yayılır, sonra kart belirir */
 #logoAcilis { position: fixed; inset: 0; z-index: 101; pointer-events: none; display: grid; place-items: center; }
 #logoAcilis .halka {
-  position: absolute; width: 40px; height: 40px; border-radius: 50%; border: 3px solid rgba(140, 240, 225, .9);
-  box-shadow: 0 0 40px rgba(110, 96, 255, .8), inset 0 0 30px rgba(140, 240, 225, .5); opacity: 0;
+  position: absolute; width: 40px; height: 40px; border-radius: 50%; border: 3px solid rgba(230, 195, 120, .9);
+  box-shadow: 0 0 40px rgba(201, 162, 90, .7), inset 0 0 30px rgba(230, 195, 120, .5); opacity: 0;
   animation: halka 1s cubic-bezier(.2, .7, .2, 1) 1.05s forwards;
 }
 #logoAcilis .karo {

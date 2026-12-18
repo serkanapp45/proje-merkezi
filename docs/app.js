@@ -4,7 +4,7 @@
 
 const durumAdi = { yapilacak: "Yapılacak", devam: "Devam ediyor", tamamlandi: "Tamamlandı", bekliyor: "Sırada" };
 const projeDurumu = { aktif: ["Aktif", "vurgu"], beklemede: ["Beklemede", "amber"], tamamlandi: ["Tamamlandı", "yesil"] };
-const PROJE_RENKLERI = ["#4a44c4", "#12968f", "#e2604a", "#2f6fdb", "#9b4dca", "#c27c0e", "#0e7490", "#d0457e"];
+const PROJE_RENKLERI = ["#1e4466", "#0f7a72", "#c0563f", "#2f6fdb", "#a07a2c", "#4b5d70", "#0e7490", "#8a4b5c"];
 const VIDEO = { id: "6WbqxaOQFDo", bas: 6, son: 69.5 }; // baştaki logo ve sondaki kapanış kartı atlanır
 
 let V = null;
