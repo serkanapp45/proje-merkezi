@@ -111,7 +111,7 @@ function genelBakis() {
   <div class="iki-sutun">
     <section>
       <h2>Projeler</h2>
-      <div class="izgara projeler">${V.projeler.map(projeKarti).join("")}</div>
+      <div class="izgara projeler">${V.projeler.map(projeKarti).join("") || '<p class="bos">Henüz proje yok. Telegram grubunda bir proje konuşulduğunda burada görünecek.</p>'}</div>
     </section>
     <aside class="yan">
       <div class="kart"><h2>Yaklaşan teslimler</h2>

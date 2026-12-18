@@ -1,0 +1,116 @@
+"""Gruptaki yeni mesajları Claude'a (bu bilgisayardaki Claude hesabı) okutur ve
+portal verisine uygulanacak işlemleri alır."""
+
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+from depo import simdi
+
+KURALLAR = """Sen 10-15 kişilik bir ekibin Telegram grubunu sessizce izleyen proje asistanısın.
+Ekip kendi arasında doğal Türkçe konuşur; seninle konuşmaz. Görevin konuşmalardan proje
+takibine dair somut bilgileri yakalayıp portal verisini güncelleyecek işlemleri çıkarmak.
+
+Yakala:
+- Yeni proje veya çalışma fikri netleşip başlatıldıysa (proje_ekle). Büyük ve katmanlı işler "buyuk",
+  tek seferlik küçük çalışmalar "kucuk". Projenin kendine özgü aşamalarını (yol haritası) konuşmadan çıkar.
+- Birine iş verildiyse ya da biri bir işi üstlendiyse (gorev_ekle). Projeyle ilgisi yoksa proje null = ufak iş.
+- Bir iş başladı / bitti / ertelendi / el değiştirdiyse (gorev_guncelle). "bitti", "hallettim", "yükledim",
+  "gönderdim" gibi ifadeler tamamlandı demektir.
+- Aşama geçişleri (asama_guncelle): bir aşamanın tüm işleri bittiyse tamamlandı yap, sıradakini devam yap.
+- Tarihli toplantı, son gün, "şunu hatırlat" gibi şeyler (hatirlatma_ekle). zaman: "YYYY-MM-DDTHH:MM:SS".
+  Saat belirtilmemişse 09:00 kullan.
+- Bir projeyle ilgili dosya paylaşıldıysa (dosya_ekle, mesaj = mesajın # numarası).
+
+Kurallar:
+- Sadece gerçekten kararlaştırılmış, somut şeyleri işle. Sohbet, şaka, belirsiz fikir, soru -> işlem yok.
+- Aynı şeyi iki kez ekleme: mevcut veride zaten varsa güncelle ya da hiçbir şey yapma.
+- Göreli tarihleri ("cuma", "yarın", "haftaya") bugünün tarihine göre YYYY-MM-DD'ye çevir.
+- sorumlu ve kisi alanlarına kişilerin id'sini yaz. Listede olmayan biri için adını yaz.
+- Yeni öğelere kısa, anlamlı, Türkçe karaktersiz id ver (ör. "bahar-senligi", "g-afis").
+  Aynı yanıtta yeni eklediğin bir öğeye bu id ile başvurabilirsin.
+- gruba_mesaj'ı nadiren kullan: yalnızca gerçekten yönlendirme gerektiğinde (ör. bir iş sahipsiz kaldı,
+  bir teslim tarihi çakışıyor, kritik bir bilgi eksik). Kısa, nazik ve Türkçe yaz. Gerek yoksa boş bırak.
+
+İşlem türleri (alan adları aynen):
+{"islem":"proje_ekle","id","ad","aciklama","tur":"buyuk|kucuk","sorumlu","baslangic","bitis","etiketler":[],"asamalar":[{"id","ad","bitis"}]}
+{"islem":"proje_guncelle","proje","ad?","aciklama?","durum?":"aktif|beklemede|tamamlandi","sorumlu?","bitis?"}
+{"islem":"asama_ekle","proje","id","ad","bitis?","sira?":0'dan başlayan konum}
+{"islem":"asama_guncelle","proje","asama","ad?","durum?":"bekliyor|devam|tamamlandi","bitis?"}
+{"islem":"gorev_ekle","id","proje":id|null,"asama?","baslik","sorumlu","bitis?","durum?":"yapilacak|devam|tamamlandi","altgorevler?":["..."]}
+{"islem":"gorev_guncelle","gorev","baslik?","sorumlu?","durum?","bitis?"}
+{"islem":"gorev_sil","gorev"}   (yalnızca iş açıkça iptal edildiyse)
+{"islem":"altgorev_ekle","gorev","baslik"}
+{"islem":"altgorev_guncelle","gorev","baslik","durum"}
+{"islem":"hatirlatma_ekle","id","metin","zaman","proje?","kisi?"}
+{"islem":"hatirlatma_sil","hatirlatma"}
+{"islem":"dosya_ekle","proje","mesaj":numara}
+{"islem":"kisi_guncelle","kisi","rol"}
+
+Yanıtın YALNIZCA şu JSON olsun, başka hiçbir şey yazma:
+{"islemler":[...],
+ "akis":[{"kisi":id,"proje":id|null,"metin":"portal hareket akışı için kısa cümle, kişi adı olmadan (ör. 'afiş tasarımını tamamladı')"}],
+ "ozet":["gruba bildirilecek kısa madde, ör. 'Mert: Afiş tasarımı (20 Ara) görevi eklendi'"],
+ "gruba_mesaj":""}
+Hiçbir şey yakalamadıysan: {"islemler":[],"akis":[],"ozet":[],"gruba_mesaj":""}"""
+
+
+def _claude_yolu():
+    return shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude.exe")
+
+
+def _mesaj_satiri(m):
+    zaman = m["zaman"][5:16].replace("T", " ")
+    satir = f"#{m['no']} [{zaman}] {m['ad']} (id {m['kisi']}): {m['metin']}"
+    if m.get("yanit"):
+        satir += f"  ↳ yanıtladığı mesaj: {m['yanit']}"
+    return satir
+
+
+def istem_hazirla(d, yeni, onceki):
+    veri = {k: v for k, v in d.items() if k not in ("akis", "ayarlar", "guncelleme")}
+    gunler = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
+    s = simdi()
+    return "\n".join([
+        f"Bugün: {s.strftime('%Y-%m-%d')} {gunler[s.weekday()]}, saat {s.strftime('%H:%M')}",
+        "",
+        "MEVCUT PORTAL VERİSİ:",
+        json.dumps(veri, ensure_ascii=False, separators=(",", ":")),
+        "",
+        "ÖNCEKİ MESAJLAR (bağlam için, zaten işlendi):",
+        *(_mesaj_satiri(m) for m in onceki),
+        "",
+        "YENİ MESAJLAR (bunları işle):",
+        *(_mesaj_satiri(m) for m in yeni),
+    ])
+
+
+def _json_ayikla(metin):
+    bas, son = metin.find("{"), metin.rfind("}")
+    if bas < 0 or son < 0:
+        raise ValueError("Claude yanıtında JSON yok: " + metin[:200])
+    return json.loads(metin[bas:son + 1])
+
+
+def analiz_et(d, yeni, onceki, model):
+    """Claude'u çağırır; {"islemler", "akis", "ozet", "gruba_mesaj"} döner."""
+    komut = [_claude_yolu(), "-p", "--model", model, "--output-format", "json",
+             "--tools", "", "--no-session-persistence", "--strict-mcp-config",
+             "--setting-sources", "", "--system-prompt", KURALLAR]
+    # Proje klasöründeki ayarlar karışmasın diye boş bir klasörde çalıştırılır.
+    with tempfile.TemporaryDirectory() as bos_klasor:
+        sonuc = subprocess.run(komut, input=istem_hazirla(d, yeni, onceki), capture_output=True,
+                               text=True, encoding="utf-8", cwd=bos_klasor, timeout=600,
+                               env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    if sonuc.returncode != 0:
+        raise RuntimeError(f"Claude çalışmadı ({sonuc.returncode}): {(sonuc.stderr or sonuc.stdout)[-400:]}")
+    cikti = json.loads(sonuc.stdout)
+    if cikti.get("is_error"):
+        raise RuntimeError("Claude hata döndü: " + str(cikti.get("result"))[:400])
+    yanit = _json_ayikla(cikti["result"])
+    for alan, bos in (("islemler", []), ("akis", []), ("ozet", []), ("gruba_mesaj", "")):
+        yanit.setdefault(alan, bos)
+    return yanit
