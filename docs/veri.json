@@ -1,5 +1,5 @@
 {
- "guncelleme": "2026-12-18T16:37:46",
+ "guncelleme": "2026-12-18T16:38:52",
  "kisiler": [
   {
    "id": "6750523288",
@@ -25,11 +25,34 @@
    "asamalar": [],
    "dosyalar": [],
    "konu_id": 3
+  },
+  {
+   "id": "veri-entegrasyon",
+   "ad": "Tüm Verileri Sisteme Dahil Etme",
+   "aciklama": "Tüm verilerin sistemin içine dahil edilmesi projesi",
+   "tur": "buyuk",
+   "durum": "aktif",
+   "sorumlu": "6750523288",
+   "baslangic": "2026-12-18",
+   "bitis": null,
+   "etiketler": [
+    "veri",
+    "sistem"
+   ],
+   "asamalar": [],
+   "dosyalar": [],
+   "konu_id": 9
   }
  ],
  "isler": [],
  "hatirlatmalar": [],
  "akis": [
+  {
+   "kisi": "6750523288",
+   "proje": "veri-entegrasyon",
+   "metin": "Tüm verileri sisteme dahil etme projesini başlattı",
+   "zaman": "2026-12-18T16:38:52"
+  },
   {
    "kisi": "6750523288",
    "proje": "mezun-bilgilendirme",
