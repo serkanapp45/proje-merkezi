@@ -6,7 +6,7 @@ body.giris-acik .kabuk { visibility: hidden; }
 .giris {
   position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
   padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
-  background: radial-gradient(ellipse at 50% 40%, #4a1520 0%, #24090f 60%, #140508 100%);
+  background: radial-gradient(ellipse at 50% 40%, #2b2470 0%, #141238 60%, #0a0a1f 100%);
   overflow-y: auto; transition: opacity .5s ease;
 }
 .giris[hidden] { display: none; }
@@ -21,19 +21,19 @@ body.giris-acik .kabuk { visibility: hidden; }
 .giris-video.oynuyor iframe { opacity: 1; }
 .giris-video::after {
   content: ""; position: absolute; inset: 0;
-  background: radial-gradient(ellipse at center, rgba(15, 8, 10, .25) 0%, rgba(15, 8, 10, .7) 100%),
-              linear-gradient(180deg, rgba(61, 12, 21, .25), rgba(15, 8, 10, .45));
+  background: radial-gradient(ellipse at center, rgba(10, 10, 31, .2) 0%, rgba(10, 10, 31, .66) 100%),
+              linear-gradient(180deg, rgba(40, 34, 130, .25), rgba(8, 40, 50, .4));
 }
 
 .giris-kart {
   position: relative; z-index: 2; width: min(520px, 100%); text-align: center;
   display: grid; gap: 16px; justify-items: center; padding: 36px 30px 30px; border-radius: 28px;
-  background: rgba(250, 246, 240, .86); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%);
+  background: rgba(255, 255, 255, .72); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%);
   border: 1px solid rgba(255, 255, 255, .7); box-shadow: 0 30px 80px rgba(0, 0, 0, .55), inset 0 1px 0 #fff;
 }
 .giris-isaret {
   width: 118px; height: 84px; border-radius: 22px; display: grid; place-items: center; padding: 12px 14px;
-  background: var(--bordo-degrade); box-shadow: var(--koyu-golge);
+  background: var(--vurgu-degrade); box-shadow: var(--koyu-golge);
 }
 .giris-isaret img { width: 100%; height: 100%; object-fit: contain; }
 .giris-kart h1 { font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
@@ -43,19 +43,19 @@ body.giris-acik .kabuk { visibility: hidden; }
 .giris-logolar figure { margin: 0; display: grid; gap: 6px; justify-items: center; }
 .giris-logolar span {
   width: 100%; height: 62px; display: grid; place-items: center; padding: 8px; border-radius: 14px;
-  background: var(--kart); border: 1px solid rgba(255, 255, 255, .85); box-shadow: var(--kabartma-k);
+  background: rgba(255, 255, 255, .8); border: 1px solid #fff; box-shadow: var(--cam-golge-k);
 }
 .giris-logolar img { max-width: 100%; max-height: 44px; object-fit: contain; }
 .giris-logolar figcaption { font-size: 11px; color: var(--soluk); line-height: 1.2; }
 
 .giris-ozet { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.giris-ozet span { font-size: 12px; font-weight: 600; padding: 4px 11px; border-radius: 99px; background: var(--bordo-yumusak); color: var(--bordo); }
+.giris-ozet span { font-size: 12px; font-weight: 600; padding: 4px 11px; border-radius: 99px; background: var(--vurgu-yumusak); color: var(--vurgu-2); }
 .giris-ozet:empty { display: none; }
 
 .giris-dugme {
   width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   padding: 14px 20px; border: 0; border-radius: 99px; cursor: pointer; font-size: 15px; font-weight: 700; color: #fff;
-  background: var(--bordo-degrade); box-shadow: var(--koyu-golge), 0 10px 24px -10px rgba(61, 12, 21, .7); transition: transform .15s;
+  background: var(--vurgu-degrade); box-shadow: var(--koyu-golge), 0 10px 24px -10px rgba(36, 30, 120, .6); transition: transform .15s;
 }
 .giris-dugme:hover { transform: translateY(-1px); }
 .giris-dugme svg { width: 18px; height: 18px; }
@@ -64,8 +64,8 @@ body.giris-acik .kabuk { visibility: hidden; }
 /* Açılış: dört logo köşelerden gelip ortada birleşir, ışık halkası yayılır, sonra kart belirir */
 #logoAcilis { position: fixed; inset: 0; z-index: 101; pointer-events: none; display: grid; place-items: center; }
 #logoAcilis .halka {
-  position: absolute; width: 40px; height: 40px; border-radius: 50%; border: 3px solid rgba(242, 194, 107, .9);
-  box-shadow: 0 0 40px rgba(198, 47, 44, .8), inset 0 0 30px rgba(242, 194, 107, .6); opacity: 0;
+  position: absolute; width: 40px; height: 40px; border-radius: 50%; border: 3px solid rgba(140, 240, 225, .9);
+  box-shadow: 0 0 40px rgba(110, 96, 255, .8), inset 0 0 30px rgba(140, 240, 225, .5); opacity: 0;
   animation: halka 1s cubic-bezier(.2, .7, .2, 1) 1.05s forwards;
 }
 #logoAcilis .karo {

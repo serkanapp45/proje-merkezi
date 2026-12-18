@@ -3,8 +3,8 @@
 // Tasarımı örnek verilerle görmek için adresin sonuna ?ornek ekleyin.
 
 const durumAdi = { yapilacak: "Yapılacak", devam: "Devam ediyor", tamamlandi: "Tamamlandı", bekliyor: "Sırada" };
-const projeDurumu = { aktif: ["Aktif", "bordo"], beklemede: ["Beklemede", "amber"], tamamlandi: ["Tamamlandı", "yesil"] };
-const PROJE_RENKLERI = ["#7b1e2c", "#c62f2c", "#1d4ed8", "#0b8a6a", "#9333ea", "#b45309", "#0e7490", "#be185d"];
+const projeDurumu = { aktif: ["Aktif", "vurgu"], beklemede: ["Beklemede", "amber"], tamamlandi: ["Tamamlandı", "yesil"] };
+const PROJE_RENKLERI = ["#4a44c4", "#12968f", "#e2604a", "#2f6fdb", "#9b4dca", "#c27c0e", "#0e7490", "#d0457e"];
 const VIDEO = { id: "6WbqxaOQFDo", bas: 6, son: 69.5 }; // baştaki logo ve sondaki kapanış kartı atlanır
 
 let V = null;
@@ -126,7 +126,7 @@ function notlar(akis) {
   return `<div class="satirlar">${akis.map((a) => {
     const p = a.proje && V.projeler.find((x) => x.id === a.proje);
     return `<div class="not"><div class="not-bas"><strong>${esc(kisi(a.kisi).ad)}</strong>
-      ${p ? `<a class="rozet bordo" href="#/proje/${p.id}">${esc(p.ad)}</a>` : ""}<span>${saatli(a.zaman)}</span></div>
+      ${p ? `<a class="rozet vurgu" href="#/proje/${p.id}">${esc(p.ad)}</a>` : ""}<span>${saatli(a.zaman)}</span></div>
       <div>${esc(kisi(a.kisi).ad.split(" ")[0])} ${esc(a.metin)}.</div></div>`;
   }).join("")}</div>`;
 }
@@ -316,7 +316,7 @@ function takvimSayfasi() {
       govde = `<div>${esc(o.h.metin)}</div><div class="meta">${ikon("zil")}<span>Hatırlatma · ${saatMetni(o.h.zaman)}</span></div>`;
     } else {
       govde = `<div><a href="#/proje/${o.p.id}">${esc(o.p.ad)}</a></div><div class="meta">${ikon("bayrak")}<span>Proje hedef tarihi</span></div>`;
-      sag = '<span class="rozet bordo">Hedef</span>';
+      sag = '<span class="rozet vurgu">Hedef</span>';
     }
     return `<div class="satir">${tarihKutusu(o.t)}<div class="govde">${govde}</div>${sag}</div>`;
   };
