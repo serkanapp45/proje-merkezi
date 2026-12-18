@@ -92,22 +92,32 @@ async def mesaj_al(update: Update, context: ContextTypes.DEFAULT_TYPE):
                           zaman=m.date.astimezone(depo.TR).strftime("%Y-%m-%dT%H:%M:%S"),
                           yanit=yanit, dosya_adi=dosya_adi, link=link)
 
+    # Bota doğrudan hitap edildiyse beklemeden cevap ver.
+    bota_yanit = m.reply_to_message and m.reply_to_message.from_user and m.reply_to_message.from_user.id == context.bot.id
+    if bota_yanit or f"@{context.bot.username}".lower() in metin.lower():
+        context.application.create_task(analiz(context))
+
 
 # ---------- Analiz ----------
 
-async def analiz(context: ContextTypes.DEFAULT_TYPE, zorla=False):
-    if kilit.locked() and not zorla:
-        return
+async def analiz(context: ContextTypes.DEFAULT_TYPE, bos_ise_soyle=False):
+    """Yeni mesajları analiz eder. bos_ise_soyle: /analiz ile istendiyse sonuç yoksa da gruba yazar."""
+    gid = grup_id()
     async with kilit:
         yeni = depo.islenmemis_mesajlar()
-        if not yeni or not grup_id():
+        if not yeni or not gid:
+            if bos_ise_soyle:
+                await context.bot.send_message(gid, "Analiz edilecek yeni mesaj yok.")
             return
         d = depo.yukle()
         log.info("%d yeni mesaj analiz ediliyor", len(yeni))
         try:
-            yanit = await asyncio.to_thread(analiz_et, d, yeni, depo.onceki_mesajlar(), AYAR["CLAUDE_MODEL"])
+            yanit = await asyncio.to_thread(analiz_et, d, yeni, depo.onceki_mesajlar(), AYAR["CLAUDE_MODEL"],
+                                            context.bot.username)
         except Exception:
             log.exception("Analiz başarısız; mesajlar bir sonraki turda tekrar denenecek")
+            if bos_ise_soyle:
+                await context.bot.send_message(gid, "⚠️ Analiz şu an yapılamadı, birazdan tekrar denenecek.")
             return
         hatalar = depo.islemleri_uygula(d, yanit["islemler"])
         for h in hatalar:
@@ -122,7 +132,8 @@ async def analiz(context: ContextTypes.DEFAULT_TYPE, zorla=False):
             if hata:
                 log.error("Portal GitHub'a gönderilemedi: %s", hata)
 
-    gid = grup_id()
+    if bos_ise_soyle and not yanit["ozet"] and not yanit["gruba_mesaj"]:
+        await context.bot.send_message(gid, f"{len(yeni)} yeni mesaja baktım, portala işlenecek bir şey bulamadım.")
     if yanit["ozet"] and AYAR["BILDIRIM"] == "acik":
         await context.bot.send_message(gid, "📝 Portala işledim:\n" + "\n".join(f"• {o}" for o in yanit["ozet"]),
                                        disable_notification=True)
@@ -249,7 +260,7 @@ async def analiz_komutu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not bizim_grup(update):
         return
     await update.message.reply_text("🔍 Analiz ediyorum…", disable_notification=True)
-    await analiz(context, zorla=True)
+    await analiz(context, bos_ise_soyle=True)
 
 
 def main():

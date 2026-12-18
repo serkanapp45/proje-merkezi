@@ -34,6 +34,11 @@ Kurallar:
   Aynı yanıtta yeni eklediğin bir öğeye bu id ile başvurabilirsin.
 - gruba_mesaj'ı nadiren kullan: yalnızca gerçekten yönlendirme gerektiğinde (ör. bir iş sahipsiz kaldı,
   bir teslim tarihi çakışıyor, kritik bir bilgi eksik). Kısa, nazik ve Türkçe yaz. Gerek yoksa boş bırak.
+- İstisna: yeni mesajlardan biri sana doğrudan hitap ediyorsa (botun kullanıcı adı geçiyorsa ya da senin
+  mesajına yanıt verilmişse) mutlaka gruba_mesaj ile cevap ver. Projeler ve görevler hakkındaki soruları
+  mevcut veriye bakarak cevapla. Ne yapabildiğin sorulursa: konuşmaları izleyip proje, görev, tarih,
+  hatırlatma ve dosyaları portala işlediğini, sabah özeti attığını ve /durum, /gorevlerim, /analiz,
+  /portal komutlarını anlat.
 
 İşlem türleri (alan adları aynen):
 {"islem":"proje_ekle","id","ad","aciklama","tur":"buyuk|kucuk","sorumlu","baslangic","bitis","etiketler":[],"asamalar":[{"id","ad","bitis"}]}
@@ -70,12 +75,13 @@ def _mesaj_satiri(m):
     return satir
 
 
-def istem_hazirla(d, yeni, onceki):
+def istem_hazirla(d, yeni, onceki, bot_adi):
     veri = {k: v for k, v in d.items() if k not in ("akis", "ayarlar", "guncelleme")}
     gunler = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
     s = simdi()
     return "\n".join([
         f"Bugün: {s.strftime('%Y-%m-%d')} {gunler[s.weekday()]}, saat {s.strftime('%H:%M')}",
+        f"Senin (botun) kullanıcı adın: @{bot_adi}",
         "",
         "MEVCUT PORTAL VERİSİ:",
         json.dumps(veri, ensure_ascii=False, separators=(",", ":")),
@@ -95,14 +101,14 @@ def _json_ayikla(metin):
     return json.loads(metin[bas:son + 1])
 
 
-def analiz_et(d, yeni, onceki, model):
+def analiz_et(d, yeni, onceki, model, bot_adi):
     """Claude'u çağırır; {"islemler", "akis", "ozet", "gruba_mesaj"} döner."""
     komut = [_claude_yolu(), "-p", "--model", model, "--output-format", "json",
              "--tools", "", "--no-session-persistence", "--strict-mcp-config",
              "--setting-sources", "", "--system-prompt", KURALLAR]
     # Proje klasöründeki ayarlar karışmasın diye boş bir klasörde çalıştırılır.
     with tempfile.TemporaryDirectory() as bos_klasor:
-        sonuc = subprocess.run(komut, input=istem_hazirla(d, yeni, onceki), capture_output=True,
+        sonuc = subprocess.run(komut, input=istem_hazirla(d, yeni, onceki, bot_adi), capture_output=True,
                                text=True, encoding="utf-8", cwd=bos_klasor, timeout=600,
                                env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     if sonuc.returncode != 0:
