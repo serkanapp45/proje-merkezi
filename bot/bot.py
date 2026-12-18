@@ -1,12 +1,12 @@
 """SA Proje Asistanı: Telegram grubunu dinler, konuşmaları Claude ile analiz edip
-portalı günceller, hatırlatma ve günlük özet gönderir.
+portalı günceller ve hatırlatma gönderir.
 
 Çalıştırmak için: baslat.bat
 """
 
 import asyncio
 import logging
-from datetime import time as saat, timedelta
+from datetime import timedelta
 
 from telegram import Update
 from telegram.constants import ChatType
@@ -25,7 +25,7 @@ log = logging.getLogger("bot")
 
 
 def ayarlari_oku():
-    ayar = {"CLAUDE_MODEL": "sonnet", "ANALIZ_DAKIKA": "10", "BEKLEME_SANIYE": "20", "GUNLUK_OZET_SAATI": "09:00",
+    ayar = {"CLAUDE_MODEL": "sonnet", "ANALIZ_DAKIKA": "10", "BEKLEME_SANIYE": "20",
             "PORTAL_URL": "https://serkanapp45.github.io/proje-merkezi/", "BILDIRIM": "acik"}
     for satir in (depo.KOK / ".env").read_text(encoding="utf-8").splitlines():
         if "=" in satir and not satir.lstrip().startswith("#"):
@@ -188,17 +188,6 @@ def durum_metni(d, sadece=None):
     return satirlar, len(acik)
 
 
-async def gunluk_ozet(context: ContextTypes.DEFAULT_TYPE):
-    gid = grup_id()
-    if not gid:
-        return
-    d = depo.yukle()
-    satirlar, acik = durum_metni(d)
-    if not satirlar:
-        return
-    await context.bot.send_message(gid, "☀️ Günaydın! Bugünün durumu:" + "\n".join(satirlar)
-                                   + f"\n\nToplam açık görev: {acik}\n{AYAR['PORTAL_URL']}")
-
 
 # ---------- Komutlar ----------
 
@@ -278,8 +267,6 @@ def main():
     is_kuyrugu = uygulama.job_queue
     is_kuyrugu.run_repeating(analiz_zamanlayici, interval=int(AYAR["ANALIZ_DAKIKA"]) * 60, first=30)
     is_kuyrugu.run_repeating(hatirlatma_kontrol, interval=60, first=10)
-    sa, dk = map(int, AYAR["GUNLUK_OZET_SAATI"].split(":"))
-    is_kuyrugu.run_daily(gunluk_ozet, saat(sa, dk, tzinfo=depo.TR))
 
     log.info("Bot çalışıyor. Durdurmak için bu pencereyi kapatın.")
     uygulama.run_polling(allowed_updates=Update.ALL_TYPES)
