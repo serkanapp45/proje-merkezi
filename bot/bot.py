@@ -20,6 +20,7 @@ logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s", level=loggin
                     handlers=[logging.FileHandler(depo.KOK / "veri" / "bot.log", encoding="utf-8"),
                               logging.StreamHandler()])
 logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("apscheduler").setLevel(logging.WARNING)
 log = logging.getLogger("bot")
 
 
@@ -46,6 +47,18 @@ def bizim_grup(update: Update):
 
 
 # ---------- Mesaj toplama ----------
+
+async def grup_tasindi(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Telegram normal grubu süper gruba çevirince grubun kimliği değişir."""
+    m = update.effective_message
+    if m.chat.id != grup_id() or not m.migrate_to_chat_id:
+        return
+    async with kilit:
+        d = depo.yukle()
+        d["ayarlar"]["grup_id"] = m.migrate_to_chat_id
+        depo.kaydet(d)
+    log.info("Grup süper gruba taşındı, yeni kimlik: %s", m.migrate_to_chat_id)
+
 
 async def mesaj_al(update: Update, context: ContextTypes.DEFAULT_TYPE):
     m = update.effective_message
@@ -247,6 +260,7 @@ def main():
     uygulama.add_handler(CommandHandler("durum", durum))
     uygulama.add_handler(CommandHandler("gorevlerim", gorevlerim))
     uygulama.add_handler(CommandHandler("analiz", analiz_komutu))
+    uygulama.add_handler(MessageHandler(filters.StatusUpdate.MIGRATE, grup_tasindi))
     uygulama.add_handler(MessageHandler(~filters.COMMAND & filters.ChatType.GROUPS, mesaj_al))
 
     is_kuyrugu = uygulama.job_queue
