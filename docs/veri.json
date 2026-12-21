@@ -1,5 +1,5 @@
 {
- "guncelleme": "2026-12-21T22:49:54",
+ "guncelleme": "2026-12-21T23:45:37",
  "kisiler": [
   {
    "id": "6750523288",
@@ -9,21 +9,297 @@
    "renk": "#4f46e5"
   }
  ],
- "projeler": [],
+ "projeler": [
+  {
+   "id": "mezun-alimi",
+   "ad": "Mezun alımı",
+   "aciklama": "Gruba yaklaşık 15 mezun kişi alınacak; alınan kişi sayısı takip edilir, eksik kalanlar için düzenli hatırlatma yapılır.",
+   "durum": "aktif",
+   "oncelik": "normal",
+   "sorumlu": "6750523288",
+   "ekip": [],
+   "baslangic": "2026-12-21",
+   "bitis": "2027-01-31",
+   "hedef": "Gruba 15 mezun almak",
+   "etiketler": [
+    "mezun",
+    "topluluk"
+   ],
+   "asamalar": [],
+   "dosyalar": [],
+   "kilometre_taslari": [],
+   "kararlar": [],
+   "riskler": [],
+   "metrikler": [
+    {
+     "ad": "Gruba alınan mezun",
+     "deger": "0",
+     "hedef": "15",
+     "birim": "kişi",
+     "tarih": "2026-12-21"
+    }
+   ],
+   "sablon": "kucuk",
+   "kategori": "kucuk",
+   "tur": "kucuk",
+   "gorunum": {
+    "bilesenler": [
+     "metrikler",
+     "kontrol_listesi",
+     "hareketler"
+    ],
+    "ilerleme": "elle",
+    "ilerleme_deger": 0
+   },
+   "konu_id": 72
+  }
+ ],
  "isler": [],
- "hatirlatmalar": [],
+ "hatirlatmalar": [
+  {
+   "id": "h-mezun-1",
+   "metin": "Mezun alımı: gruba şu ana kadar kaç kişi alındı? Hedef 15, eksik kalanları gözden geçirelim.",
+   "zaman": "2026-12-24T09:00:00",
+   "proje": "mezun-alimi",
+   "kisi": "6750523288",
+   "gonderildi": false
+  }
+ ],
  "akis": [
   {
    "kisi": "6750523288",
-   "proje": "veri-entegrasyon",
-   "metin": "Tüm verileri sisteme dahil etme projesini başlattı",
-   "zaman": "2026-12-18T16:38:52"
+   "proje": "mezun-alimi",
+   "metin": "mezun alımı projesini başlattı (hedef 15 kişi)",
+   "zaman": "2026-12-21T23:45:37"
+  }
+ ],
+ "degisiklikler": [
+  {
+   "zaman": "2026-12-21T23:45:37",
+   "islem": "surec_ekle",
+   "proje": "mezun-alimi",
+   "hedef": "Mezun alımı sayı kontrolü",
+   "alanlar": {},
+   "kaynak": 39,
+   "kisi": "6750523288"
   },
   {
-   "kisi": "6750523288",
-   "proje": "mezun-bilgilendirme",
-   "metin": "'Mezunları Bilgilendirme ve Sisteme Dahil Etme' projesini başlattı",
-   "zaman": "2026-12-18T16:30:38"
+   "zaman": "2026-12-21T23:45:37",
+   "islem": "hatirlatma_ekle",
+   "proje": "mezun-alimi",
+   "hedef": "Mezun alımı: gruba şu ana kadar kaç kişi alındı? Hedef 15, eksik kalanları gözde",
+   "alanlar": {},
+   "kaynak": 39,
+   "kisi": "6750523288"
+  },
+  {
+   "zaman": "2026-12-21T23:45:37",
+   "islem": "proje_gorunum_ayarla",
+   "proje": "mezun-alimi",
+   "hedef": "Mezun alımı",
+   "alanlar": {
+    "bilesenler": [
+     null,
+     [
+      "metrikler",
+      "kontrol_listesi",
+      "hareketler"
+     ]
+    ],
+    "ilerleme": [
+     null,
+     "elle"
+    ],
+    "ilerleme_deger": [
+     null,
+     0
+    ]
+   },
+   "kaynak": 39,
+   "kisi": "6750523288"
+  },
+  {
+   "zaman": "2026-12-21T23:45:37",
+   "islem": "metrik_guncelle",
+   "proje": "mezun-alimi",
+   "hedef": "Gruba alınan mezun",
+   "alanlar": {
+    "deger": [
+     null,
+     "0"
+    ],
+    "hedef": [
+     null,
+     "15"
+    ],
+    "birim": [
+     null,
+     "kişi"
+    ]
+   },
+   "kaynak": 39,
+   "kisi": "6750523288"
+  },
+  {
+   "zaman": "2026-12-21T23:45:37",
+   "islem": "proje_ekle",
+   "proje": "mezun-alimi",
+   "hedef": "Mezun alımı",
+   "alanlar": {},
+   "kaynak": 39,
+   "kisi": "6750523288"
   }
- ]
+ ],
+ "sema_surum": 3,
+ "surecler": [
+  {
+   "id": "s-mezun-kontrol",
+   "ad": "Mezun alımı sayı kontrolü",
+   "aciklama": "Alınan mezun sayısını güncelle, hedefe (15) göre eksikleri hatırlat.",
+   "siklik": "haftalik",
+   "gun": "Pazartesi",
+   "sorumlu": "6750523288",
+   "proje": "mezun-alimi",
+   "durum": "aktif",
+   "son": null,
+   "sonraki": "2026-12-28",
+   "gecmis": []
+  }
+ ],
+ "sablonlar": {
+  "etkinlik": {
+   "ad": "Etkinlik",
+   "asamalar": [
+    "Hazırlık",
+    "Planlama ve bütçe",
+    "Tanıtım",
+    "Etkinlik günü",
+    "Değerlendirme"
+   ],
+   "bilesenler": [
+    "geri_sayim",
+    "yol_haritasi",
+    "kilometre_taslari",
+    "metrikler",
+    "riskler",
+    "kararlar",
+    "dosyalar",
+    "hareketler"
+   ],
+   "ilerleme": "gorev"
+  },
+  "yarisma": {
+   "ad": "Yarışma / robotik",
+   "asamalar": [
+    "Sezon öncesi hazırlık",
+    "Kickoff ve strateji",
+    "Tasarım ve prototip",
+    "Üretim ve montaj",
+    "Test ve sürüş antrenmanı",
+    "Yarışmalar",
+    "Sezon değerlendirmesi"
+   ],
+   "alanlar": [
+    "Şasi",
+    "Mekanizma",
+    "Yazılım",
+    "Elektrik",
+    "Strateji ve scouting",
+    "Sponsorluk ve outreach"
+   ],
+   "bilesenler": [
+    "geri_sayim",
+    "kilometre_taslari",
+    "yol_haritasi",
+    "alanlar",
+    "riskler",
+    "metrikler",
+    "kararlar",
+    "dosyalar",
+    "hareketler"
+   ],
+   "ilerleme": "agirlikli"
+  },
+  "yazilim": {
+   "ad": "Yazılım / dijital",
+   "asamalar": [
+    "Analiz ve tasarım",
+    "Geliştirme",
+    "Test",
+    "Yayın",
+    "Bakım"
+   ],
+   "bilesenler": [
+    "kanban",
+    "kilometre_taslari",
+    "yol_haritasi",
+    "riskler",
+    "kararlar",
+    "dosyalar",
+    "hareketler"
+   ],
+   "ilerleme": "gorev"
+  },
+  "icerik": {
+   "ad": "İçerik / yayın",
+   "asamalar": [
+    "Toplama",
+    "Yazım",
+    "Düzenleme",
+    "Tasarım ve mizanpaj",
+    "Baskı / yayın"
+   ],
+   "bilesenler": [
+    "zaman_cizelgesi",
+    "yol_haritasi",
+    "kilometre_taslari",
+    "kararlar",
+    "dosyalar",
+    "hareketler"
+   ],
+   "ilerleme": "asama"
+  },
+  "arastirma": {
+   "ad": "Araştırma / rapor",
+   "asamalar": [
+    "Soru ve kapsam",
+    "Kaynak tarama",
+    "Analiz",
+    "Rapor",
+    "Sunum"
+   ],
+   "bilesenler": [
+    "yol_haritasi",
+    "kontrol_listesi",
+    "kararlar",
+    "metrikler",
+    "dosyalar",
+    "hareketler"
+   ],
+   "ilerleme": "asama"
+  },
+  "kucuk": {
+   "ad": "Küçük çalışma",
+   "asamalar": [],
+   "bilesenler": [
+    "kontrol_listesi",
+    "dosyalar",
+    "hareketler"
+   ],
+   "ilerleme": "gorev"
+  },
+  "diger": {
+   "ad": "Genel proje",
+   "asamalar": [],
+   "bilesenler": [
+    "yol_haritasi",
+    "kilometre_taslari",
+    "riskler",
+    "kararlar",
+    "dosyalar",
+    "hareketler"
+   ],
+   "ilerleme": "gorev"
+  }
+ }
 }
