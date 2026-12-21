@@ -15,7 +15,7 @@ from telegram.constants import ChatType
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
 import depo
-from analiz import analiz_et
+from analiz import analiz_et, arastir
 
 depo.VERI.mkdir(exist_ok=True)
 logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s", level=logging.INFO,
@@ -38,6 +38,7 @@ def ayarlari_oku():
 
 AYAR = ayarlari_oku()
 kilit = asyncio.Lock()  # veri dosyasına aynı anda tek iş yazsın
+arastirma_sirasi = asyncio.Semaphore(2)  # aynı anda en fazla iki araştırma
 
 
 def grup_id():
@@ -242,6 +243,38 @@ async def analiz(context: ContextTypes.DEFAULT_TYPE, bos_ise_soyle=False):
         await gonder(context.bot, gid, "🤖 " + yanit["gruba_mesaj"], konu)
     if konu_uyari:
         await gonder(context.bot, gid, "ℹ️ " + konu_uyari, konu)
+    for a in yanit["arastirmalar"]:
+        if isinstance(a, dict) and a.get("istek"):
+            asyncio.create_task(arastirma_yap(context.bot, gid, a["istek"], _ad(d, a.get("kisi")), konu))
+
+
+# ---------- İnternet araştırması ----------
+
+def _parcala(metin, boy=3900):
+    """Telegram mesajı 4096 karakterle sınırlı; uzun metni paragraf sınırlarından böler."""
+    parcalar = []
+    while len(metin) > boy:
+        kes = metin.rfind("\n", 0, boy)
+        kes = kes if kes > boy // 2 else boy
+        parcalar.append(metin[:kes])
+        metin = metin[kes:].lstrip()
+    return parcalar + [metin]
+
+
+async def arastirma_yap(bot, gid, istek, isteyen, konu):
+    """Uzun sürebilir; analiz kilidini tutmadan arka planda çalışır."""
+    async with arastirma_sirasi:
+        log.info("Araştırma başladı: %s", istek[:120])
+        try:
+            sonuc = await asyncio.to_thread(arastir, istek, isteyen, depo.yukle(), AYAR["CLAUDE_MODEL"])
+        except Exception:
+            log.exception("Araştırma başarısız")
+            await gonder(bot, gid, "⚠️ Araştırmayı tamamlayamadım, biraz sonra tekrar isteyebilir misiniz?", konu)
+            return
+    log.info("Araştırma bitti (%d karakter)", len(sonuc))
+    depo.bot_mesaji_kaydet(f"[araştırma sonucu] {sonuc}", konu)
+    for i, parca in enumerate(_parcala(sonuc)):
+        await gonder(bot, gid, ("🔎 " if i == 0 else "") + parca, konu, disable_web_page_preview=True)
 
 
 async def analiz_zamanlayici(context: ContextTypes.DEFAULT_TYPE):

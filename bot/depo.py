@@ -72,6 +72,13 @@ def onceki_mesajlar(adet=15):
         return [dict(r) for r in satirlar][::-1]
 
 
+def bot_mesaji_kaydet(metin, konu_id=None):
+    """Botun kendi yazdıklarını (araştırma sonuçları) sonraki analizlere bağlam olsun diye işlenmiş olarak saklar."""
+    with db() as b:
+        b.execute("INSERT INTO mesajlar (kisi, ad, metin, zaman, konu_id, islendi) VALUES ('bot', 'Köle (bot)', ?, ?, ?, 1)",
+                  (metin[:1500], simdi_metin(), konu_id))
+
+
 def islendi_isaretle(son_no):
     with db() as b:
         b.execute("UPDATE mesajlar SET islendi = 1 WHERE no <= ?", (son_no,))
