@@ -5,6 +5,8 @@ portalı günceller ve hatırlatma gönderir.
 """
 
 import asyncio
+import re
+import copy
 import logging
 import socket
 import sys
@@ -198,9 +200,30 @@ async def mesaj_al(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # Her mesajdan sonra kısa bir süre beklenir; o arada yeni mesaj gelirse süre baştan başlar.
     # Böylece art arda yazılan mesajlar tek seferde analiz edilir.
+    # Köle'ye doğrudan seslenildiyse (adı, @etiketi ya da onun mesajına yanıt) neredeyse beklemeden cevap verilir.
+    hitap = (re.search(r"\bk[öo]le", metin, re.IGNORECASE) is not None
+             or f"@{context.bot.username}".lower() in metin.lower()
+             or bool(r and r.from_user and r.from_user.id == context.bot.id))
+    bekleme = int(AYAR.get("HIZLI_BEKLEME_SANIYE", "2")) if hitap else int(AYAR["BEKLEME_SANIYE"])
+    if hitap:
+        await yaziyor(context.bot, m.chat.id, konu_id)
     for is_ in context.job_queue.get_jobs_by_name("mesaj-sonrasi-analiz"):
         is_.schedule_removal()
-    context.job_queue.run_once(analiz_zamanlayici, int(AYAR["BEKLEME_SANIYE"]), name="mesaj-sonrasi-analiz")
+    context.job_queue.run_once(analiz_zamanlayici, bekleme, name="mesaj-sonrasi-analiz")
+
+
+async def yaziyor(bot, gid, konu_id):
+    try:
+        await bot.send_chat_action(gid, "typing", message_thread_id=konu_id)
+    except Exception:
+        pass
+
+
+async def yaziyor_dongusu(bot, gid, konu_id):
+    """Analiz sürerken grupta "Köle yazıyor…" görünsün (Telegram göstergeyi 5 sn tutar)."""
+    while True:
+        await yaziyor(bot, gid, konu_id)
+        await asyncio.sleep(4.5)
 
 
 # ---------- Analiz ----------
@@ -217,19 +240,25 @@ async def analiz(context: ContextTypes.DEFAULT_TYPE, bos_ise_soyle=False):
         d = depo.yukle()
         log.info("%d yeni mesaj analiz ediliyor", len(yeni))
         yetki = await konu_ac_yetkisi(context.bot, gid)
+        gosterge = asyncio.create_task(yaziyor_dongusu(context.bot, gid, yeni[-1].get("konu_id")))
         try:
             yanit = await asyncio.to_thread(analiz_et, d, yeni, depo.onceki_mesajlar(), AYAR["CLAUDE_MODEL"],
                                             context.bot.username, yetki, SAHIP_ID)
         except Exception:
+            gosterge.cancel()
             log.exception("Analiz başarısız; mesajlar bir sonraki turda tekrar denenecek")
             if bos_ise_soyle:
                 await context.bot.send_message(gid, "⚠️ Analiz şu an yapılamadı, birazdan tekrar denenecek.")
             return
+        gosterge.cancel()
         konu_istekleri = [i for i in yanit["islemler"] if i.get("islem") == "konu_ac"]
         islemler = [i for i in yanit["islemler"] if i.get("islem") != "konu_ac"]
+        onceki_d = copy.deepcopy(d)
         hatalar = depo.islemleri_uygula(d, islemler)
         for h in hatalar:
             log.warning("Uygulanamayan işlem: %s", h)
+        if len(islemler) > len(hatalar):
+            depo.gecmis_ekle("portal", "; ".join(yanit["ozet"]) or "Portal değişikliği", onceki_durum=onceki_d)
         konu_bildirim, konu_uyari = await konulari_ac(context.bot, gid, d, konu_istekleri)
         zaman = depo.simdi_metin()
         d["akis"] = [{**a, "zaman": zaman} for a in yanit["akis"]] + d["akis"]
@@ -321,6 +350,7 @@ async def onay_cevabi(update: Update, context: ContextTypes.DEFAULT_TYPE):
         d = depo.yukle()
         bekleyen = d.get("ayarlar", {}).get("onay_bekleyen", {}).pop(onay_id, None)
         if bekleyen and karar == "evet" and bekleyen["islemler"]:
+            depo.gecmis_ekle("portal", "Onaylı talep: " + bekleyen["istek"][:80], onceki_durum=copy.deepcopy(d))
             for h in depo.islemleri_uygula(d, bekleyen["islemler"]):
                 log.warning("Onaylı işlem uygulanamadı: %s", h)
         depo.kaydet(d)
@@ -350,12 +380,19 @@ async def onay_cevabi(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def is_yap(bot, gid, istek, mod, isteyen, mesaj_id, konu):
     """Ajanı arka planda çalıştırır; analiz kilidini tutmaz. Çalışırken mesajda 👀 durur."""
     await tepki(bot, gid, mesaj_id, "👀")
+    is_id = depo.gecmis_ekle("is", f"{isteyen}: {istek}")
     async with is_sirasi:
         log.info("İş başladı (%s, %s): %s", mod, isteyen, istek[:120])
         onceki = "\n".join(f"{m['ad']}: {m['metin'][:300]}" for m in depo.onceki_mesajlar(8))
         try:
             metin, dosyalar = await asyncio.to_thread(ajan.calistir, istek, mod, isteyen, depo.yukle(),
-                                                      AYAR.get("AJAN_MODEL", "opus"), onceki)
+                                                      AYAR.get("AJAN_MODEL", "opus"), onceki, is_id)
+        except ajan.Durduruldu:
+            log.info("İş Patron tarafından durduruldu")
+            await tepki(bot, gid, mesaj_id, None)
+            await gonder(bot, gid, "⏹ Bu işi durdurdum. Yaptığı değişiklikleri /gerial ile geri alabilirsin, Patron.",
+                         konu, reply_to_message_id=mesaj_id)
+            return
         except Exception:
             log.exception("İş başarısız")
             await tepki(bot, gid, mesaj_id, None)
@@ -457,6 +494,8 @@ async def yardim(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/durum — geciken ve yaklaşan işler\n"
         "/gorevlerim — bana atanmış açık işler\n"
         "/analiz — beklemeden şimdi analiz et\n"
+        "/dur — çalışan işleri durdur (Patron)\n"
+        "/gerial — son değişiklikleri geri al (Patron)\n"
         "/portal — portal adresi")
 
 
@@ -484,6 +523,64 @@ async def gorevlerim(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     await update.message.reply_text("Açık görevlerin:\n" + "\n".join(
         f"• {g['baslik']}" + (f" ({g['bitis'][8:10]}.{g['bitis'][5:7]})" if g.get("bitis") else "") for g in benim))
+
+
+async def dur(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not bizim_grup(update):
+        return
+    if not patron_mu(update.effective_user.id):
+        await update.message.reply_text("Bu komutu yalnızca Patron kullanabilir.")
+        return
+    sayi = ajan.durdur_hepsi()
+    log.info("/dur: %d iş durduruldu", sayi)
+    await update.message.reply_text(f"⏹ {sayi} işi durduruyorum, Patron." if sayi else "Şu an çalışan bir iş yok, Patron.")
+
+
+def _gerial_dugmeleri():
+    son = [k for k in depo.gecmis() if not k["geri_alindi"]][-6:][::-1]
+    if not son:
+        return None, "Geri alınacak bir şey yok, Patron."
+    satirlar, dugmeler = [], []
+    for n, k in enumerate(son, 1):
+        tur = "📝 Portal" if k["tur"] == "portal" else "🛠 İş"
+        satirlar.append(f"{n}. {tur} · {k['zaman'][11:16]} · {k['aciklama']}")
+        dugmeler.append([InlineKeyboardButton(f"↩️ {n}. adımı geri al", callback_data=f"gerial:{k['id']}")])
+    dugmeler.append([InlineKeyboardButton("Vazgeç", callback_data="gerial:vazgec")])
+    metin = ("Neyi geri alayım, Patron? (en yeni üstte)\n" + "\n".join(satirlar)
+             + "\n\nNot: bir portal adımını geri almak, ondan sonraki portal değişikliklerini de geri alır.")
+    return InlineKeyboardMarkup(dugmeler), metin
+
+
+async def gerial(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not bizim_grup(update):
+        return
+    if not patron_mu(update.effective_user.id):
+        await update.message.reply_text("Bu komutu yalnızca Patron kullanabilir.")
+        return
+    dugmeler, metin = _gerial_dugmeleri()
+    await update.message.reply_text(metin, reply_markup=dugmeler)
+
+
+async def gerial_cevabi(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    if not patron_mu(q.from_user.id):
+        await q.answer("Bunu yalnızca Patron yapabilir.", show_alert=True)
+        return
+    kayit_id = q.data.split(":", 1)[1]
+    if kayit_id == "vazgec":
+        await q.answer()
+        await q.edit_message_text("Vazgeçildi.")
+        return
+    await q.answer("Geri alıyorum…")
+    async with kilit:
+        portal_degisti, metin = await asyncio.to_thread(depo.geri_al, kayit_id)
+    if portal_degisti:
+        hata = await asyncio.to_thread(depo.portala_aktar, depo.yukle())
+        if hata:
+            log.error("Portal GitHub'a gönderilemedi: %s", hata)
+            metin += "\n⚠️ Portal sitesine gönderilemedi, birazdan tekrar denenecek."
+    log.info("/gerial %s: %s", kayit_id, metin[:120])
+    await q.edit_message_text("↩️ " + metin)
 
 
 async def analiz_komutu(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -514,7 +611,10 @@ def main():
     uygulama.add_handler(CommandHandler("durum", durum))
     uygulama.add_handler(CommandHandler("gorevlerim", gorevlerim))
     uygulama.add_handler(CommandHandler("analiz", analiz_komutu))
+    uygulama.add_handler(CommandHandler("dur", dur))
+    uygulama.add_handler(CommandHandler("gerial", gerial))
     uygulama.add_handler(CallbackQueryHandler(onay_cevabi, pattern=r"^onay:"))
+    uygulama.add_handler(CallbackQueryHandler(gerial_cevabi, pattern=r"^gerial:"))
     uygulama.add_handler(MessageHandler(filters.StatusUpdate.MIGRATE, grup_tasindi))
     uygulama.add_handler(MessageHandler(filters.StatusUpdate.FORUM_TOPIC_CREATED, konu_acildi))
     uygulama.add_handler(MessageHandler(~filters.COMMAND & filters.ChatType.GROUPS, mesaj_al))

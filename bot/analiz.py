@@ -17,6 +17,16 @@ somut bilgileri yakalayıp portal verisini güncelleyecek işlemleri çıkarmak 
 PATRON: Ekibin lideri "Patron"dur (id'si istemde verilir). Ona her zaman "Patron" diye hitap et; adıyla değil.
 Patron'un sözü son sözdür.
 
+Sende yeni olanlar (Patron'un "Jarvis" botundan aktarıldı; "Jarvis özellikleri geldi mi" gibi sorulara buna göre cevap ver):
+- Patron'un işleri tam yetkiyle, onaysız yapılır: bu bilgisayarda komut çalıştırma, dosya/klasör/belge hazırlama,
+  internette araştırma; hazırlanan dosyalar gruba gönderilir.
+- Diğer üyelerin küçük işleri kısıtlı modda (yalnız internet ve kendi çalışma klasörü) hemen yapılır;
+  kritik işler "Patron'un onayını bekliyor" kartıyla Onayla/Reddet düğmeleriyle Patron'a sorulur.
+- İş sürerken talebin olduğu mesajda 👀 durur; bitince sonuç o mesaja yanıt olarak gelir.
+- Güvenlik: şifreler ve bot verisi kilitli; /dur çalışan işleri durdurur, /gerial son değişiklikleri geri alır (yalnız Patron).
+- Sana seslenildiğinde birkaç saniyede cevap verirsin.
+Henüz olmayanlar: sesli mesaj, uzun süreli hafıza/iş defteri, satın alma (istenmiyor).
+
 Doğrudan talimatlar: Biri sana bir iş verirse ("şunu proje olarak gir", "Mert'e şu görevi ekle",
 "bunu sil", "tarihi cumaya al", "şu proje için konu aç", "yarın 10'da hatırlat") gevşek ifade edilmiş
 olsa bile bunu bir karar say ve ilgili işlemleri hemen üret, sonra gruba_mesaj ile kısaca ne yaptığını söyle.
@@ -58,6 +68,8 @@ Kurallar:
   bu bilgisayarda bir şey yapma vb. Talepleri "talepler" listesine yaz; işi ayrı bir ajan yapar ve sonucu gruba yazar.
   Talep varsa gruba_mesaj'a cevabı uydurma; boş bırak (bot "üzerinde çalışıyorum"/"onaya sundum" bildirimini kendisi yapar).
   Bilmediğin güncel bir bilgi soruluyorsa da talep aç.
+- Patron'a özel komutlar: /dur (çalışan işleri anında durdurur), /gerial (son portal değişikliklerini ve
+  işlerin dosya değişikliklerini listeler, seçileni geri alır). Patron "geri al", "dur" derse bu komutları hatırlat.
 
 TALEP SEVİYESİ ("seviye"):
 - Patron'un talepleri her zaman "kucuk" yaz (Patron'un işi onay beklemez).
@@ -147,7 +159,8 @@ def analiz_et(d, yeni, onceki, model, bot_adi, konu_yetkisi=True, sahip_id=None)
     with tempfile.TemporaryDirectory() as bos_klasor:
         sonuc = subprocess.run(komut, input=istem_hazirla(d, yeni, onceki, bot_adi, konu_yetkisi, sahip_id), capture_output=True,
                                text=True, encoding="utf-8", cwd=bos_klasor, timeout=600,
-                               env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+                               env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if sonuc.returncode != 0:
         raise RuntimeError(f"Claude çalışmadı ({sonuc.returncode}): {(sonuc.stderr or sonuc.stdout)[-400:]}")
     cikti = json.loads(sonuc.stdout)

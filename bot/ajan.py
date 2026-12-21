@@ -14,10 +14,36 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import sys
+
 from depo import KOK, simdi
 
 CALISMA = KOK / "calisma"
 EKIP_CALISMA = CALISMA / "ekip"
+PENCERESIZ = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # arka planda konsol penceresi açılmasın
+KANCA = Path(__file__).resolve().parent / "kanca.py"
+CALISAN = {}  # iş kimliği -> çalışan Claude süreci (/dur için)
+DURDURULAN = set()
+
+
+class Durduruldu(Exception):
+    pass
+
+
+def _kanca_ayari():
+    komut = f'"{Path(sys.executable).with_name("python.exe")}" "{KANCA}"'
+    return json.dumps({"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [
+        {"type": "command", "command": komut, "timeout": 30}]}]}}, ensure_ascii=False)
+
+
+def durdur_hepsi():
+    """Çalışan bütün işleri (alt süreçleriyle birlikte) durdurur. Döner: durdurulan iş sayısı."""
+    sayi = 0
+    for is_id, surec in list(CALISAN.items()):
+        DURDURULAN.add(is_id)
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(surec.pid)], capture_output=True, creationflags=PENCERESIZ)
+        sayi += 1
+    return sayi
 
 ORTAK_KURALLAR = """Adın "Köle". Bir ekibin Telegram grubundaki asistanısın; şu an sana verilen bir işi yapıyorsun.
 Ekibin lideri "Patron"dur; ona her zaman "Patron" diye hitap et.
@@ -66,7 +92,7 @@ def _dosyalari_ayikla(metin, klasor):
     return "\n".join(satirlar).strip(), dosyalar
 
 
-def calistir(istek, mod, isteyen, d, model, onceki=""):
+def calistir(istek, mod, isteyen, d, model, onceki="", is_id="deneme"):
     """Talebi yerine getirir. Döner: (gruba yazılacak metin, gönderilecek dosyalar)."""
     sahip = mod == "sahip"
     klasor = CALISMA if sahip else EKIP_CALISMA
@@ -80,7 +106,8 @@ def calistir(istek, mod, isteyen, d, model, onceki=""):
         *(["", "SON KONUŞMA (bağlam):", onceki] if onceki else []),
         "", "İŞ:", istek])
     komut = [_claude_yolu(), "-p", "--model", model, "--output-format", "json", "--no-session-persistence",
-             "--strict-mcp-config", "--setting-sources", "", "--permission-mode", "acceptEdits",
+             "--strict-mcp-config", "--setting-sources", "", "--settings", _kanca_ayari(),
+             "--permission-mode", "acceptEdits",
              "--append-system-prompt", sistem]
     if sahip:
         komut += ["--allowedTools", "Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,TodoWrite,Task"]
@@ -88,11 +115,23 @@ def calistir(istek, mod, isteyen, d, model, onceki=""):
         # Okuma/yazma yalnız çalışma klasöründe serbest; dışarısı için izin istenir ve -p kipinde reddedilir.
         komut += ["--tools", "Read,Write,Edit,Glob,Grep,WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch"]
     ortam = {k: v for k, v in os.environ.items() if k != "TELEGRAM_BOT_TOKEN"}
-    sonuc = subprocess.run(komut, input=istem, capture_output=True, text=True, encoding="utf-8",
-                           cwd=klasor, timeout=1800, env={**ortam, "PYTHONIOENCODING": "utf-8"})
-    if sonuc.returncode != 0:
-        raise RuntimeError(f"İş çalışmadı ({sonuc.returncode}): {(sonuc.stderr or sonuc.stdout)[-400:]}")
-    cikti = json.loads(sonuc.stdout)
+    surec = subprocess.Popen(komut, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             text=True, encoding="utf-8", cwd=klasor, creationflags=PENCERESIZ,
+                             env={**ortam, "PYTHONIOENCODING": "utf-8", "KOLE_IS_ID": is_id})
+    CALISAN[is_id] = surec
+    try:
+        stdout, stderr = surec.communicate(istem, timeout=1800)
+    except subprocess.TimeoutExpired:
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(surec.pid)], capture_output=True, creationflags=PENCERESIZ)
+        raise RuntimeError("İş 30 dakikada bitmedi, durduruldu.")
+    finally:
+        CALISAN.pop(is_id, None)
+    if is_id in DURDURULAN:
+        DURDURULAN.discard(is_id)
+        raise Durduruldu()
+    if surec.returncode != 0:
+        raise RuntimeError(f"İş çalışmadı ({surec.returncode}): {(stderr or stdout)[-400:]}")
+    cikti = json.loads(stdout)
     if cikti.get("is_error"):
         raise RuntimeError("İş hata döndü: " + str(cikti.get("result"))[:400])
     metin = re.sub(r"\n{3,}", "\n\n", (cikti.get("result") or "").strip())

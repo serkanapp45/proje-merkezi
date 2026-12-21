@@ -4,9 +4,13 @@ Claude'un önerdiği işlemler burada veriye uygulanır, sonra veri docs/veri.js
 aktarılıp GitHub'a gönderilir.
 """
 
+import copy
 import json
+import os
+import shutil
 import sqlite3
 import subprocess
+import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -127,7 +131,8 @@ def portala_aktar(d):
     PORTAL_VERI.write_text(json.dumps(portal, ensure_ascii=False, indent=1), encoding="utf-8")
 
     def git(*arg):
-        return subprocess.run(["git", *arg], cwd=KOK, capture_output=True, text=True, encoding="utf-8")
+        return subprocess.run(["git", *arg], cwd=KOK, capture_output=True, text=True, encoding="utf-8",
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
     git("add", "docs/veri.json")
     if git("diff", "--cached", "--quiet").returncode == 0:
@@ -272,3 +277,92 @@ def islemleri_uygula(d, islemler):
         except Exception as e:  # tek bir hatalı işlem diğerlerini engellemesin
             hatalar.append(f"{i.get('islem')}: {type(e).__name__} {e}")
     return hatalar
+
+
+# ---------- Geri alma geçmişi (/gerial) ----------
+
+GECMIS = VERI / "gecmis"
+GECMIS_LISTE = VERI / "gecmis.json"
+YEDEK = VERI / "yedek"
+
+
+def gecmis():
+    try:
+        return json.loads(GECMIS_LISTE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+
+
+def _gecmis_yaz(liste):
+    GECMIS.mkdir(parents=True, exist_ok=True)
+    tut, at = liste[-30:], liste[:-30]
+    for k in at:  # eski kayıtların kopyalarını da temizle
+        (GECMIS / f"{k['id']}.json").unlink(missing_ok=True)
+        if k["tur"] == "is":
+            shutil.rmtree(YEDEK / k["id"], ignore_errors=True)
+    GECMIS_LISTE.write_text(json.dumps(tut, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def gecmis_ekle(tur, aciklama, kayit_id=None, onceki_durum=None):
+    """tur: "portal" (onceki_durum = değişiklikten önceki veri) ya da "is" (ajan işi; dosya yedekleri kancada)."""
+    kayit_id = kayit_id or uuid.uuid4().hex[:8]
+    if tur == "portal":
+        GECMIS.mkdir(parents=True, exist_ok=True)
+        (GECMIS / f"{kayit_id}.json").write_text(json.dumps(onceki_durum, ensure_ascii=False), encoding="utf-8")
+    liste = gecmis()
+    liste.append({"id": kayit_id, "tur": tur, "aciklama": aciklama[:120], "zaman": simdi_metin(), "geri_alindi": False})
+    _gecmis_yaz(liste)
+    return kayit_id
+
+
+def geri_al(kayit_id):
+    """Döner: (portal değişti mi, Patron'a gösterilecek açıklama)."""
+    liste = gecmis()
+    k = next((k for k in liste if k["id"] == kayit_id), None)
+    if not k:
+        return False, "Bu kayıt artık geçmişte yok."
+    if k["geri_alindi"]:
+        return False, "Bu zaten geri alınmış."
+    if k["tur"] == "portal":
+        eski = json.loads((GECMIS / f"{kayit_id}.json").read_text(encoding="utf-8"))
+        d = yukle()
+        for alan in ("projeler", "isler", "hatirlatmalar", "akis"):
+            d[alan] = eski.get(alan, [])
+        kaydet(d)
+        sonrakiler = sum(1 for x in liste[liste.index(k) + 1:] if x["tur"] == "portal" and not x["geri_alindi"])
+        for x in liste[liste.index(k):]:  # bundan sonraki portal değişiklikleri de geri alınmış olur
+            if x["tur"] == "portal":
+                x["geri_alindi"] = True
+        _gecmis_yaz(liste)
+        ek = f" Sonrasındaki {sonrakiler} portal değişikliği de geri alındı." if sonrakiler else ""
+        return True, f"Portal, \"{k['aciklama']}\" öncesindeki haline döndü.{ek}"
+    # Ajan işi: kancanın yedeklerinden dosyaları eski haline getir
+    dosya = YEDEK / kayit_id / "liste.json"
+    kayitlar = json.loads(dosya.read_text(encoding="utf-8")) if dosya.exists() else []
+    donen, silinen, komutlar, hatalar = 0, 0, [], []
+    for r in reversed(kayitlar):
+        try:
+            if r["tur"] == "komut":
+                komutlar.append(r["komut"])
+            elif r["vardi"]:
+                shutil.copy2(r["kopya"], r["yol"])
+                donen += 1
+            elif os.path.exists(r["yol"]):
+                os.remove(r["yol"])
+                silinen += 1
+        except OSError as h:
+            hatalar.append(f"{r.get('yol')}: {h}")
+    k["geri_alindi"] = True
+    _gecmis_yaz(liste)
+    parcalar = []
+    if donen:
+        parcalar.append(f"{donen} dosya eski haline döndü")
+    if silinen:
+        parcalar.append(f"işin oluşturduğu {silinen} dosya silindi")
+    metin = ("; ".join(parcalar) + ".") if parcalar else "Bu işte geri alınacak dosya değişikliği yoktu."
+    if komutlar:
+        metin += "\nŞu komutlar geri alınamaz, etkilerine bakmak gerekebilir:\n" + "\n".join(
+            f"• {c[:150]}" for c in komutlar[::-1][:8])
+    if hatalar:
+        metin += "\nGeri alınamayanlar:\n" + "\n".join(f"• {h}" for h in hatalar[:5])
+    return False, metin
