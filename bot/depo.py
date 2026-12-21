@@ -235,6 +235,10 @@ def islem_uygula(d, i):
     elif tur == "gorev_sil":
         g, liste = gorev_bul(d, i["gorev"])
         liste.remove(g)
+    elif tur == "proje_sil":
+        p = next(p for p in d["projeler"] if p["id"] == i["proje"])
+        d["projeler"].remove(p)
+        d["hatirlatmalar"] = [h for h in d["hatirlatmalar"] if h.get("proje") != p["id"]]
     elif tur == "altgorev_ekle":
         g, _ = gorev_bul(d, i["gorev"])
         g.setdefault("altgorevler", []).append({"baslik": i["baslik"], "durum": "yapilacak"})

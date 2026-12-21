@@ -10,12 +10,17 @@ import socket
 import sys
 from datetime import timedelta
 
-from telegram import Update
-from telegram.constants import ChatType
-from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
+import html
+import uuid
 
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, ReactionTypeEmoji, Update
+from telegram.constants import ChatType, ParseMode
+from telegram.ext import (Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler,
+                          filters)
+
+import ajan
 import depo
-from analiz import analiz_et, arastir
+from analiz import analiz_et
 
 depo.VERI.mkdir(exist_ok=True)
 logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s", level=logging.INFO,
@@ -38,7 +43,8 @@ def ayarlari_oku():
 
 AYAR = ayarlari_oku()
 kilit = asyncio.Lock()  # veri dosyasına aynı anda tek iş yazsın
-arastirma_sirasi = asyncio.Semaphore(2)  # aynı anda en fazla iki araştırma
+is_sirasi = asyncio.Semaphore(2)  # aynı anda en fazla iki iş (ajan) çalışır
+SAHIP_ID = AYAR.get("SAHIP_ID", "").strip()  # Patron'un Telegram kimliği
 
 
 def grup_id():
@@ -127,6 +133,10 @@ async def konulari_ac(bot, gid, d, istekler):
 
 
 async def gonder(bot, gid, metin, konu_id=None, **ek):
+    if ek.get("reply_to_message_id"):
+        ek.setdefault("allow_sending_without_reply", True)  # yanıtlanan mesaj silinmişse yine gönder
+    else:
+        ek.pop("reply_to_message_id", None)
     try:
         return await bot.send_message(gid, metin, message_thread_id=konu_id, **ek)
     except Exception:
@@ -209,7 +219,7 @@ async def analiz(context: ContextTypes.DEFAULT_TYPE, bos_ise_soyle=False):
         yetki = await konu_ac_yetkisi(context.bot, gid)
         try:
             yanit = await asyncio.to_thread(analiz_et, d, yeni, depo.onceki_mesajlar(), AYAR["CLAUDE_MODEL"],
-                                            context.bot.username, yetki)
+                                            context.bot.username, yetki, SAHIP_ID)
         except Exception:
             log.exception("Analiz başarısız; mesajlar bir sonraki turda tekrar denenecek")
             if bos_ise_soyle:
@@ -243,12 +253,13 @@ async def analiz(context: ContextTypes.DEFAULT_TYPE, bos_ise_soyle=False):
         await gonder(context.bot, gid, "🤖 " + yanit["gruba_mesaj"], konu)
     if konu_uyari:
         await gonder(context.bot, gid, "ℹ️ " + konu_uyari, konu)
-    for a in yanit["arastirmalar"]:
-        if isinstance(a, dict) and a.get("istek"):
-            asyncio.create_task(arastirma_yap(context.bot, gid, a["istek"], _ad(d, a.get("kisi")), konu))
+    tg_kimlik = {m["no"]: m["tg_id"] for m in yeni}
+    for t in yanit["talepler"]:
+        if isinstance(t, dict) and t.get("istek"):
+            await talep_al(context.bot, gid, t, d, tg_kimlik.get(t.get("mesaj")), konu)
 
 
-# ---------- İnternet araştırması ----------
+# ---------- Talepler: ajan işleri ve Patron onayı ----------
 
 def _parcala(metin, boy=3900):
     """Telegram mesajı 4096 karakterle sınırlı; uzun metni paragraf sınırlarından böler."""
@@ -261,20 +272,108 @@ def _parcala(metin, boy=3900):
     return parcalar + [metin]
 
 
-async def arastirma_yap(bot, gid, istek, isteyen, konu):
-    """Uzun sürebilir; analiz kilidini tutmadan arka planda çalışır."""
-    async with arastirma_sirasi:
-        log.info("Araştırma başladı: %s", istek[:120])
+def patron_mu(kisi_id):
+    return bool(SAHIP_ID) and str(kisi_id) == SAHIP_ID
+
+
+async def tepki(bot, gid, mesaj_id, emoji):
+    if not mesaj_id:
+        return
+    try:
+        await bot.set_message_reaction(gid, mesaj_id, [ReactionTypeEmoji(emoji)] if emoji else [])
+    except Exception:
+        log.debug("Tepki bırakılamadı", exc_info=True)
+
+
+async def talep_al(bot, gid, t, d, mesaj_id, konu):
+    """Patron'un talebi ve diğerlerinin küçük talepleri hemen; kritik talepler Patron'a onaya gider."""
+    kisi = str(t.get("kisi") or "")
+    isteyen = "Patron" if patron_mu(kisi) else _ad(d, kisi)
+    if patron_mu(kisi) or t.get("seviye") != "kritik":
+        mod = "sahip" if patron_mu(kisi) else "ekip"
+        asyncio.create_task(is_yap(bot, gid, t["istek"], mod, isteyen, mesaj_id, konu))
+        return
+    if not SAHIP_ID:
+        await gonder(bot, gid, "Bu iş onay gerektiriyor ama Patron henüz tanımlı değil.", konu)
+        return
+    onay_id = uuid.uuid4().hex[:8]
+    async with kilit:
+        dd = depo.yukle()
+        dd.setdefault("ayarlar", {}).setdefault("onay_bekleyen", {})[onay_id] = {
+            "istek": t["istek"], "kisi": kisi, "isteyen": isteyen, "neden": t.get("neden", ""),
+            "islemler": t.get("islemler") or [], "mesaj_id": mesaj_id, "konu": konu, "zaman": depo.simdi_metin()}
+        depo.kaydet(dd)
+    metin = (f"⏳ <b>Patron'un onayını bekliyor</b>\n{html.escape(isteyen)} şunu istiyor: {html.escape(t['istek'][:600])}\n"
+             + (f"Neden onay gerekiyor: {html.escape(t.get('neden', ''))}\n" if t.get("neden") else "")
+             + f'<a href="tg://user?id={SAHIP_ID}">Patron</a>, onaylıyor musun?')
+    dugmeler = InlineKeyboardMarkup([[InlineKeyboardButton("✅ Onayla", callback_data=f"onay:{onay_id}:evet"),
+                                      InlineKeyboardButton("❌ Reddet", callback_data=f"onay:{onay_id}:hayir")]])
+    await gonder(bot, gid, metin, konu, parse_mode=ParseMode.HTML, reply_markup=dugmeler, reply_to_message_id=mesaj_id)
+
+
+async def onay_cevabi(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    _, onay_id, karar = (q.data or "::").split(":", 2)
+    if not patron_mu(q.from_user.id):
+        await q.answer("Bu kararı yalnızca Patron verebilir.", show_alert=True)
+        return
+    async with kilit:
+        d = depo.yukle()
+        bekleyen = d.get("ayarlar", {}).get("onay_bekleyen", {}).pop(onay_id, None)
+        if bekleyen and karar == "evet" and bekleyen["islemler"]:
+            for h in depo.islemleri_uygula(d, bekleyen["islemler"]):
+                log.warning("Onaylı işlem uygulanamadı: %s", h)
+        depo.kaydet(d)
+    if not bekleyen:
+        await q.answer("Bu talep zaten sonuçlanmış.")
+        await q.edit_message_reply_markup(None)
+        return
+    onay = karar == "evet"
+    await q.answer("Onaylandı ✅" if onay else "Reddedildi")
+    await q.edit_message_text(q.message.text_html + ("\n→ <b>Onaylandı ✅</b>" if onay else "\n→ <b>Reddedildi ❌</b>"),
+                              parse_mode=ParseMode.HTML)
+    gid, konu = grup_id(), bekleyen["konu"]
+    if not onay:
+        await gonder(context.bot, gid, f"{bekleyen['isteyen']}, Patron bu talebi onaylamadı.", konu,
+                     reply_to_message_id=bekleyen["mesaj_id"])
+        return
+    if bekleyen["islemler"]:
+        hata = await asyncio.to_thread(depo.portala_aktar, depo.yukle())
+        if hata:
+            log.error("Portal GitHub'a gönderilemedi: %s", hata)
+    istek = bekleyen["istek"] + "\n(Bu talep Patron tarafından onaylandı.)"
+    if bekleyen["islemler"]:
+        istek += "\n(Portal değişiklikleri bot tarafından zaten uygulandı; sadece sonucu kısaca bildir.)"
+    asyncio.create_task(is_yap(context.bot, gid, istek, "sahip", bekleyen["isteyen"], bekleyen["mesaj_id"], konu))
+
+
+async def is_yap(bot, gid, istek, mod, isteyen, mesaj_id, konu):
+    """Ajanı arka planda çalıştırır; analiz kilidini tutmaz. Çalışırken mesajda 👀 durur."""
+    await tepki(bot, gid, mesaj_id, "👀")
+    async with is_sirasi:
+        log.info("İş başladı (%s, %s): %s", mod, isteyen, istek[:120])
+        onceki = "\n".join(f"{m['ad']}: {m['metin'][:300]}" for m in depo.onceki_mesajlar(8))
         try:
-            sonuc = await asyncio.to_thread(arastir, istek, isteyen, depo.yukle(), AYAR["CLAUDE_MODEL"])
+            metin, dosyalar = await asyncio.to_thread(ajan.calistir, istek, mod, isteyen, depo.yukle(),
+                                                      AYAR.get("AJAN_MODEL", "opus"), onceki)
         except Exception:
-            log.exception("Araştırma başarısız")
-            await gonder(bot, gid, "⚠️ Araştırmayı tamamlayamadım, biraz sonra tekrar isteyebilir misiniz?", konu)
+            log.exception("İş başarısız")
+            await tepki(bot, gid, mesaj_id, None)
+            await gonder(bot, gid, "⚠️ Bu işi tamamlayamadım, biraz sonra tekrar ister misiniz?", konu,
+                         reply_to_message_id=mesaj_id)
             return
-    log.info("Araştırma bitti (%d karakter)", len(sonuc))
-    depo.bot_mesaji_kaydet(f"[araştırma sonucu] {sonuc}", konu)
-    for i, parca in enumerate(_parcala(sonuc)):
-        await gonder(bot, gid, ("🔎 " if i == 0 else "") + parca, konu, disable_web_page_preview=True)
+    log.info("İş bitti (%d karakter, %d dosya)", len(metin), len(dosyalar))
+    await tepki(bot, gid, mesaj_id, None)
+    depo.bot_mesaji_kaydet(f"[iş sonucu, {isteyen} için] {metin}", konu)
+    for i, parca in enumerate(_parcala(metin or "Tamamlandı.")):
+        await gonder(bot, gid, parca, konu, disable_web_page_preview=True,
+                     reply_to_message_id=mesaj_id if i == 0 else None)
+    for yol in dosyalar:
+        try:
+            with open(yol, "rb") as f:
+                await bot.send_document(gid, f, filename=yol.name, message_thread_id=konu)
+        except Exception:
+            log.exception("Dosya gönderilemedi: %s", yol)
 
 
 async def analiz_zamanlayici(context: ContextTypes.DEFAULT_TYPE):
@@ -352,7 +451,9 @@ async def yardim(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "Ben Köle. Grubu takip ederim; siz normal konuşun, ben görevleri, tarihleri ve projeleri yakalayıp "
         "portala işlerim. Bana doğrudan iş de verebilirsiniz: \"Köle, şunu proje olarak gir\", "
         "\"Köle, Mert'e cuma teslim afiş görevi ekle\", \"Köle, yarın 10'da toplantıyı hatırlat\".\n"
-        "Her yeni projeye grupta kendi konusunu açarım (yönetici izni gerekir).\n\n"
+        "Her yeni projeye grupta kendi konusunu açarım (yönetici izni gerekir).\n"
+        "Araştırma, metin, plan, belge gibi işleri de yaparım; kritik işler (para, dışarıya gönderim, "
+        "bilgisayarda değişiklik) Patron'un onayından sonra yapılır.\n\n"
         "/durum — geciken ve yaklaşan işler\n"
         "/gorevlerim — bana atanmış açık işler\n"
         "/analiz — beklemeden şimdi analiz et\n"
@@ -413,6 +514,7 @@ def main():
     uygulama.add_handler(CommandHandler("durum", durum))
     uygulama.add_handler(CommandHandler("gorevlerim", gorevlerim))
     uygulama.add_handler(CommandHandler("analiz", analiz_komutu))
+    uygulama.add_handler(CallbackQueryHandler(onay_cevabi, pattern=r"^onay:"))
     uygulama.add_handler(MessageHandler(filters.StatusUpdate.MIGRATE, grup_tasindi))
     uygulama.add_handler(MessageHandler(filters.StatusUpdate.FORUM_TOPIC_CREATED, konu_acildi))
     uygulama.add_handler(MessageHandler(~filters.COMMAND & filters.ChatType.GROUPS, mesaj_al))
