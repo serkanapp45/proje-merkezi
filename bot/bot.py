@@ -14,6 +14,7 @@ import re
 import copy
 import logging
 import socket
+import subprocess
 import sys
 from datetime import timedelta
 from pathlib import Path
@@ -467,9 +468,24 @@ def _defter(degistir=None):
     return d
 
 
+def yetim_isleri_kapat():
+    """Bot beklenmedik kapanınca Köle işleri (claude.exe) arkada yaşamaya devam edebilir; açılışta onları kapatır."""
+    komut = ("Get-CimInstance Win32_Process -Filter \"Name='claude.exe'\" | Where-Object { $_.CommandLine -like "
+             "'*append-system-prompt*' -and $_.CommandLine -like '*Telegram grubundaki asistan*' } | "
+             "ForEach-Object { taskkill /T /F /PID $_.ProcessId; $_.ProcessId }")
+    try:
+        sonuc = subprocess.run(["powershell", "-NoProfile", "-Command", komut], capture_output=True, text=True,
+                               timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if sonuc.stdout.strip():
+            log.warning("Arkada kalan Köle işleri kapatıldı: %s", sonuc.stdout.strip()[:200])
+    except Exception:
+        log.exception("Arkada kalan işler kontrol edilemedi")
+
+
 async def yarim_isleri_bildir(uygulama):
     """Bot kapanırken yarıda kalan işler: 👀'yi kaldır, Patron'a haber ver."""
     threading.Thread(target=_whisper_yukle, daemon=True).start()
+    yetim_isleri_kapat()
     yarim = _defter()
     if not yarim:
         return
