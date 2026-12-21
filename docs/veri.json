@@ -1,5 +1,5 @@
 {
- "guncelleme": "2026-12-18T16:41:42",
+ "guncelleme": "2026-12-21T22:49:54",
  "kisiler": [
   {
    "id": "6750523288",
@@ -9,41 +9,7 @@
    "renk": "#4f46e5"
   }
  ],
- "projeler": [
-  {
-   "id": "mezun-bilgilendirme",
-   "ad": "Mezunları Bilgilendirme ve Sisteme Dahil Etme",
-   "aciklama": "Mezunların bilgilendirilmesi ve sisteme dahil edilmesi çalışması",
-   "tur": "buyuk",
-   "durum": "aktif",
-   "sorumlu": "6750523288",
-   "baslangic": "2026-12-18",
-   "bitis": null,
-   "etiketler": [
-    "mezun"
-   ],
-   "asamalar": [],
-   "dosyalar": [],
-   "konu_id": 3
-  },
-  {
-   "id": "veri-entegrasyon",
-   "ad": "Tüm Verileri Sisteme Dahil Etme",
-   "aciklama": "Tüm verilerin sistemin içine dahil edilmesi projesi",
-   "tur": "buyuk",
-   "durum": "aktif",
-   "sorumlu": "6750523288",
-   "baslangic": "2026-12-18",
-   "bitis": null,
-   "etiketler": [
-    "veri",
-    "sistem"
-   ],
-   "asamalar": [],
-   "dosyalar": [],
-   "konu_id": 9
-  }
- ],
+ "projeler": [],
  "isler": [],
  "hatirlatmalar": [],
  "akis": [
