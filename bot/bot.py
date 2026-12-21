@@ -46,6 +46,7 @@ def ayarlari_oku():
 AYAR = ayarlari_oku()
 kilit = asyncio.Lock()  # veri dosyasına aynı anda tek iş yazsın
 is_sirasi = asyncio.Semaphore(2)  # aynı anda en fazla iki iş (ajan) çalışır
+GORDUM = set()  # 👀 bırakılmış, cevap bekleyen mesajlar
 SAHIP_ID = AYAR.get("SAHIP_ID", "").strip()  # Patron'un Telegram kimliği
 
 
@@ -201,11 +202,14 @@ async def mesaj_al(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Her mesajdan sonra kısa bir süre beklenir; o arada yeni mesaj gelirse süre baştan başlar.
     # Böylece art arda yazılan mesajlar tek seferde analiz edilir.
     # Köle'ye doğrudan seslenildiyse (adı, @etiketi ya da onun mesajına yanıt) neredeyse beklemeden cevap verilir.
-    hitap = (re.search(r"\bk[öo]le", metin, re.IGNORECASE) is not None
+    hitap = (patron_mu(kisi.id)  # Patron'un her mesajı Köle'ye sayılır
+             or re.search(r"\bk[öo]le", metin, re.IGNORECASE) is not None
              or f"@{context.bot.username}".lower() in metin.lower()
              or bool(r and r.from_user and r.from_user.id == context.bot.id))
     bekleme = int(AYAR.get("HIZLI_BEKLEME_SANIYE", "2")) if hitap else int(AYAR["BEKLEME_SANIYE"])
     if hitap:
+        GORDUM.add(m.message_id)
+        await tepki(context.bot, m.chat.id, m.message_id, "👀")  # "gördüm, bakıyorum"
         await yaziyor(context.bot, m.chat.id, konu_id)
     for is_ in context.job_queue.get_jobs_by_name("mesaj-sonrasi-analiz"):
         is_.schedule_removal()
@@ -283,6 +287,12 @@ async def analiz(context: ContextTypes.DEFAULT_TYPE, bos_ise_soyle=False):
     if konu_uyari:
         await gonder(context.bot, gid, "ℹ️ " + konu_uyari, konu)
     tg_kimlik = {m["no"]: m["tg_id"] for m in yeni}
+    is_mesajlari = {tg_kimlik.get(t.get("mesaj")) for t in yanit["talepler"] if isinstance(t, dict)}
+    for m in yeni:  # cevaplandı: 👀 kalksın (iş başlatan mesajlarda iş bitene kadar kalır)
+        if m["tg_id"] in GORDUM:
+            GORDUM.discard(m["tg_id"])
+            if m["tg_id"] not in is_mesajlari:
+                await tepki(context.bot, gid, m["tg_id"], None)
     for t in yanit["talepler"]:
         if isinstance(t, dict) and t.get("istek"):
             await talep_al(context.bot, gid, t, d, tg_kimlik.get(t.get("mesaj")), konu)
