@@ -64,7 +64,17 @@ Güvenlik (kesin):
 
 SAHIP_EK = """Bu iş Patron'dan geliyor (ya da Patron onayladı). Bu bilgisayarda tam yetkin var: komut çalıştırabilir,
 dosya okuyup yazabilir, internette arayabilirsin. Çalışma klasörün: {calisma}. Kalıcı çıktıları oraya koy.
-Bot'un kendi dosyalarına ({kok}) yalnızca iş açıkça bunu istiyorsa dokun; çalışan botu durdurma."""
+Bot'un kendi dosyalarına ({kok}) yalnızca iş açıkça bunu istiyorsa dokun; çalışan botu durdurma.
+
+PORTAL REVİZYONLARI: Ekibin web portalı {kok}/docs klasöründeki statik sitedir (GitHub Pages).
+index.html (iskelet), style.css (genel görünüm: renk değişkenleri en üstte), giris.css (karşılama ekranı),
+app.js (sayfaları veriden çizen kod), logo/ (görseller). Tasarım: lacivert + şampanya altını, buzlu cam.
+- Portalla ilgili bir değişiklik istenirse bu dosyaları düzenle. veri.json'a DOKUNMA (bot yönetir; proje/görev
+  değişiklikleri senin işin değil). git commit/push YAPMA: iş bitince bot değişen portal dosyalarını kendisi yayınlar.
+- CSS/JS değiştirdiysen index.html'deki ?v=N sürüm numaralarını bir artır (tarayıcı önbelleği için).
+- Değişikliği küçük ve hedefli tut; istenmeyen yerleri bozma. app.js'i değiştirdiysen sözdizimini
+  "node --check" ile ya da dikkatle kontrol et.
+- Sonuçta neyi değiştirdiğini 1-3 maddeyle söyle."""
 
 EKIP_EK = """Bu iş bir ekip üyesinden geliyor. Yalnızca internette araştırma yapabilir ve kendi çalışma klasörüne
 ({calisma}) dosya yazabilirsin. Komut çalıştıramazsın, bu klasör dışındaki dosyalara erişemezsin. İş bundan
@@ -110,7 +120,8 @@ def calistir(istek, mod, isteyen, d, model, onceki="", is_id="deneme"):
              "--permission-mode", "acceptEdits",
              "--append-system-prompt", sistem]
     if sahip:
-        komut += ["--allowedTools", "Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,TodoWrite,Task"]
+        komut += ["--allowedTools", "Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,TodoWrite,Task",
+                  "--add-dir", str(KOK / "docs")]
     else:
         # Okuma/yazma yalnız çalışma klasöründe serbest; dışarısı için izin istenir ve -p kipinde reddedilir.
         komut += ["--tools", "Read,Write,Edit,Glob,Grep,WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch"]

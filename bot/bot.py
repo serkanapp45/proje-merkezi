@@ -410,6 +410,16 @@ async def is_yap(bot, gid, istek, mod, isteyen, mesaj_id, konu):
                          reply_to_message_id=mesaj_id)
             return
     log.info("İş bitti (%d karakter, %d dosya)", len(metin), len(dosyalar))
+    tasarim = depo.tasarim_dosyalari(is_id)
+    if tasarim:
+        async with kilit:
+            hata = await asyncio.to_thread(depo.tasarimi_yayinla, tasarim, istek.splitlines()[0])
+        if hata:
+            log.error("Portal revizyonu gönderilemedi: %s", hata)
+            metin += "\n\n⚠️ Portal dosyaları değişti ama siteye gönderilemedi; Patron'a haber verin."
+        else:
+            metin += (f"\n\n🌐 Portal 1-2 dakika içinde güncellenir: {AYAR['PORTAL_URL']}\n"
+                      "Beğenmezsen /gerial ile geri alabilirsin.")
     await tepki(bot, gid, mesaj_id, None)
     depo.bot_mesaji_kaydet(f"[iş sonucu, {isteyen} için] {metin}", konu)
     for i, parca in enumerate(_parcala(metin or "Tamamlandı.")):
@@ -583,7 +593,12 @@ async def gerial_cevabi(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     await q.answer("Geri alıyorum…")
     async with kilit:
+        tasarim = depo.tasarim_dosyalari(kayit_id)
         portal_degisti, metin = await asyncio.to_thread(depo.geri_al, kayit_id)
+        if tasarim and await asyncio.to_thread(depo.tasarimi_yayinla, tasarim, "geri alındı"):
+            metin += "\n⚠️ Portal tasarımı geri yüklendi ama siteye gönderilemedi."
+        elif tasarim:
+            metin += "\nPortal tasarımı eski haline döndü; 1-2 dakika içinde sitede görünür."
     if portal_degisti:
         hata = await asyncio.to_thread(depo.portala_aktar, depo.yukle())
         if hata:
