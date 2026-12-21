@@ -6,6 +6,8 @@ portalı günceller ve hatırlatma gönderir.
 
 import asyncio
 import logging
+import socket
+import sys
 from datetime import timedelta
 
 from telegram import Update
@@ -18,7 +20,7 @@ from analiz import analiz_et
 depo.VERI.mkdir(exist_ok=True)
 logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s", level=logging.INFO,
                     handlers=[logging.FileHandler(depo.KOK / "veri" / "bot.log", encoding="utf-8"),
-                              logging.StreamHandler()])
+                              *([logging.StreamHandler()] if sys.stderr else [])])  # arka planda konsol yok
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("apscheduler").setLevel(logging.WARNING)
 log = logging.getLogger("bot")
@@ -357,7 +359,20 @@ async def analiz_komutu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await analiz(context, bos_ise_soyle=True)
 
 
+def tek_kopya_kilidi():
+    """Aynı anda iki bot çalışırsa Telegram ikisine de hata verir; ikinci kopya hemen kapanır."""
+    kilit_soket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        kilit_soket.bind(("127.0.0.1", 47613))
+    except OSError:
+        log.info("Bot zaten çalışıyor; bu kopya kapanıyor.")
+        print("Bot zaten arka planda calisiyor. Bu pencereyi kapatabilirsiniz.")
+        sys.exit(0)
+    return kilit_soket
+
+
 def main():
+    _kilit = tek_kopya_kilidi()  # noqa: F841 (program boyunca açık kalmalı)
     uygulama = Application.builder().token(AYAR["TELEGRAM_BOT_TOKEN"]).build()
     uygulama.add_handler(CommandHandler(["kur", "start"], kur))
     uygulama.add_handler(CommandHandler(["yardim", "help"], yardim))
