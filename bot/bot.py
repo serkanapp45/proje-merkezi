@@ -5,6 +5,8 @@ portalı günceller ve hatırlatma gönderir.
 """
 
 import asyncio
+import os
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 import tempfile
 import threading
 import json
@@ -185,14 +187,25 @@ def _sesi_coz(yol):
     return np.concatenate(parcalar, axis=1).flatten().astype(np.float32) / 32768.0
 
 
-def sesi_yaziya_cevir(yol):
-    """Sesli mesajı bu bilgisayarda (ücretsiz, çevrimdışı) Türkçe yazıya çevirir."""
+def _whisper_yukle():
+    """Ses modelini bir kez yükler (ilk yükleme ~40 sn; bot açılırken arka planda yapılır)."""
     global _whisper
     with _whisper_kilit:
         if _whisper is None:
-            from faster_whisper import WhisperModel
-            _whisper = WhisperModel(AYAR.get("WHISPER_MODEL", "small"), device="cpu", compute_type="int8")
-        parcalar, _ = _whisper.transcribe(_sesi_coz(yol), language="tr", vad_filter=True, beam_size=5)
+            try:
+                from faster_whisper import WhisperModel
+                _whisper = WhisperModel(AYAR.get("WHISPER_MODEL", "small"), device="cpu", compute_type="int8")
+                log.info("Ses modeli hazır")
+            except Exception:
+                log.exception("Ses modeli yüklenemedi")
+    return _whisper
+
+
+def sesi_yaziya_cevir(yol):
+    """Sesli mesajı bu bilgisayarda (ücretsiz, çevrimdışı) Türkçe yazıya çevirir."""
+    model = _whisper_yukle()
+    with _whisper_kilit:
+        parcalar, _ = model.transcribe(_sesi_coz(yol), language="tr", vad_filter=True, beam_size=5)
         return " ".join(p.text.strip() for p in parcalar).strip()
 
 
@@ -456,6 +469,7 @@ def _defter(degistir=None):
 
 async def yarim_isleri_bildir(uygulama):
     """Bot kapanırken yarıda kalan işler: 👀'yi kaldır, Patron'a haber ver."""
+    threading.Thread(target=_whisper_yukle, daemon=True).start()
     yarim = _defter()
     if not yarim:
         return
