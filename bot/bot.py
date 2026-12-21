@@ -5,12 +5,16 @@ portalı günceller ve hatırlatma gönderir.
 """
 
 import asyncio
+import tempfile
+import threading
+import json
 import re
 import copy
 import logging
 import socket
 import sys
 from datetime import timedelta
+from pathlib import Path
 
 import html
 import uuid
@@ -162,6 +166,53 @@ async def grup_tasindi(update: Update, context: ContextTypes.DEFAULT_TYPE):
     log.info("Grup süper gruba taşındı, yeni kimlik: %s", m.migrate_to_chat_id)
 
 
+_whisper = None
+_whisper_kilit = threading.Lock()
+
+
+def _sesi_coz(yol):
+    """Ses dosyasını 16 kHz mono sayı dizisine çevirir (faster-whisper'ın kendi çözücüsü yeni PyAV ile uyumsuz)."""
+    import av
+    import numpy as np
+    parcalar = []
+    with av.open(str(yol)) as kap:
+        donusturucu = av.audio.resampler.AudioResampler(format="s16", layout="mono", rate=16000)
+        for kare in kap.decode(audio=0):
+            parcalar += [k.to_ndarray() for k in donusturucu.resample(kare)]
+        parcalar += [k.to_ndarray() for k in donusturucu.resample(None)]
+    if not parcalar:
+        return np.zeros(0, dtype=np.float32)
+    return np.concatenate(parcalar, axis=1).flatten().astype(np.float32) / 32768.0
+
+
+def sesi_yaziya_cevir(yol):
+    """Sesli mesajı bu bilgisayarda (ücretsiz, çevrimdışı) Türkçe yazıya çevirir."""
+    global _whisper
+    with _whisper_kilit:
+        if _whisper is None:
+            from faster_whisper import WhisperModel
+            _whisper = WhisperModel(AYAR.get("WHISPER_MODEL", "small"), device="cpu", compute_type="int8")
+        parcalar, _ = _whisper.transcribe(_sesi_coz(yol), language="tr", vad_filter=True, beam_size=5)
+        return " ".join(p.text.strip() for p in parcalar).strip()
+
+
+async def ses_metni(bot, m):
+    ses = m.voice or m.video_note or m.audio
+    GORDUM.add(m.message_id)  # cevap verilince 👀 kalkar
+    await tepki(bot, m.chat.id, m.message_id, "👀")
+    await yaziyor(bot, m.chat.id, m.message_thread_id if m.is_topic_message else None)
+    with tempfile.TemporaryDirectory() as klasor:
+        yol = Path(klasor) / "ses.ogg"
+        try:
+            await (await ses.get_file()).download_to_drive(yol)
+            yazi = await asyncio.to_thread(sesi_yaziya_cevir, yol)
+        except Exception:
+            log.exception("Sesli mesaj yazıya çevrilemedi")
+            return "[sesli mesaj gönderdi; yazıya çevrilemedi]"
+    log.info("Sesli mesaj çevrildi (%d sn): %s", getattr(ses, "duration", 0) or 0, yazi[:80])
+    return f"[sesli mesaj] {yazi}" if yazi else "[sesli mesaj gönderdi; konuşma anlaşılamadı]"
+
+
 async def mesaj_al(update: Update, context: ContextTypes.DEFAULT_TYPE):
     m = update.effective_message
     if not bizim_grup(update) or not m or not update.effective_user or update.effective_user.is_bot:
@@ -175,6 +226,8 @@ async def mesaj_al(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif m.video:
         dosya_adi = m.video.file_name or f"video-{m.message_id}.mp4"
     metin = m.text or m.caption or ""
+    if m.voice or m.video_note or (m.audio and not metin):
+        metin = await ses_metni(context.bot, m)
     if dosya_adi:
         metin = f"[dosya paylaştı: {dosya_adi}] {metin}".strip()
     if not metin:
@@ -387,10 +440,50 @@ async def onay_cevabi(update: Update, context: ContextTypes.DEFAULT_TYPE):
     asyncio.create_task(is_yap(context.bot, gid, istek, "sahip", bekleyen["isteyen"], bekleyen["mesaj_id"], konu))
 
 
+IS_DEFTERI = depo.VERI / "calisan_isler.json"  # bot yeniden başlarsa yarıda kalan işleri bildirmek için
+
+
+def _defter(degistir=None):
+    try:
+        d = json.loads(IS_DEFTERI.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        d = {}
+    if degistir:
+        degistir(d)
+        IS_DEFTERI.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    return d
+
+
+async def yarim_isleri_bildir(uygulama):
+    """Bot kapanırken yarıda kalan işler: 👀'yi kaldır, Patron'a haber ver."""
+    yarim = _defter()
+    if not yarim:
+        return
+    _defter(lambda d: d.clear())
+    gid = grup_id()
+    for is_id, k in yarim.items():
+        await tepki(uygulama.bot, gid, k.get("mesaj_id"), None)
+        try:
+            await gonder(uygulama.bot, gid,
+                         f"⚠️ Yeniden başlatıldığım için şu iş yarıda kaldı: {k['istek'][:300]}\n"
+                         "O ana kadar yaptığı değişiklikler /gerial listesinde. Tekrar yapmamı ister misin, Patron?",
+                         k.get("konu"), reply_to_message_id=k.get("mesaj_id"))
+        except Exception:
+            log.exception("Yarım iş bildirilemedi")
+
+
 async def is_yap(bot, gid, istek, mod, isteyen, mesaj_id, konu):
     """Ajanı arka planda çalıştırır; analiz kilidini tutmaz. Çalışırken mesajda 👀 durur."""
     await tepki(bot, gid, mesaj_id, "👀")
     is_id = depo.gecmis_ekle("is", f"{isteyen}: {istek}")
+    _defter(lambda d: d.__setitem__(is_id, {"istek": istek, "isteyen": isteyen, "mesaj_id": mesaj_id, "konu": konu}))
+    try:
+        await _is_yap(bot, gid, istek, mod, isteyen, mesaj_id, konu, is_id)
+    finally:
+        _defter(lambda d: d.pop(is_id, None))
+
+
+async def _is_yap(bot, gid, istek, mod, isteyen, mesaj_id, konu, is_id):
     async with is_sirasi:
         log.info("İş başladı (%s, %s): %s", mod, isteyen, istek[:120])
         onceki = "\n".join(f"{m['ad']}: {m['metin'][:300]}" for m in depo.onceki_mesajlar(8))
@@ -629,7 +722,7 @@ def tek_kopya_kilidi():
 
 def main():
     _kilit = tek_kopya_kilidi()  # noqa: F841 (program boyunca açık kalmalı)
-    uygulama = Application.builder().token(AYAR["TELEGRAM_BOT_TOKEN"]).build()
+    uygulama = Application.builder().token(AYAR["TELEGRAM_BOT_TOKEN"]).post_init(yarim_isleri_bildir).build()
     uygulama.add_handler(CommandHandler(["kur", "start"], kur))
     uygulama.add_handler(CommandHandler(["yardim", "help"], yardim))
     uygulama.add_handler(CommandHandler("portal", portal))

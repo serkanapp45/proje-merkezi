@@ -37,8 +37,13 @@ Grup konulara (topic) ayrılmış olabilir. Mesajlarda [konu: ...] yazıyorsa me
 bir projenin konusunda konuşulanlar varsayılan olarak o projeye aittir.
 
 Yakala:
-- Yeni proje veya çalışma fikri netleşip başlatıldıysa (proje_ekle). Büyük ve katmanlı işler "buyuk",
-  tek seferlik küçük çalışmalar "kucuk". Projenin kendine özgü aşamalarını (yol haritası) konuşmadan çıkar.
+- Yeni proje veya çalışma fikri netleşip başlatıldıysa (proje_ekle). Projeye türüne uyan bir ŞABLON seç
+  (aşağıda). Konuşmada projeye özgü aşamalar varsa "asamalar"a yaz; yoksa şablonun aşamaları kurulur.
+  Şablonu ve gerekirse görünümü sen seçersin; seçimini ozet'te tek satırla belirt (ör. "yarışma şablonu").
+- Kilometre taşı (önemli tarihli hedef: kickoff, teslim, yarışma günü, sürüm), karar ("şöyle yapmaya karar
+  verdik"), risk ("bütçe yetmeyebilir", "parça geç gelebilir"), metrik ("sponsor 3/5", "bütçe 40.000 TL")
+  konuşulduysa ilgili işlemi üret. Proje sağlığını yalnız biri açıkça söylerse ya da ciddi bir sorun
+  bildirilirse elle değiştir (saglik_guncelle); aksi halde portal tarih ve ilerlemeden kendisi hesaplar.
 - Birine iş verildiyse ya da biri bir işi üstlendiyse (gorev_ekle). Projeyle ilgisi yoksa proje null = ufak iş.
 - Bir iş başladı / bitti / ertelendi / el değiştirdiyse (gorev_guncelle). "bitti", "hallettim", "yükledim",
   "gönderdim" gibi ifadeler tamamlandı demektir.
@@ -85,19 +90,51 @@ TALEP SEVİYESİ ("seviye"):
 - Diğer üyelerden gelen kritik bir PORTAL değişikliğini "islemler"e yazma; onu kritik talebin "islemler"
   alanına koy (Patron onaylarsa uygulanır).
 
-İşlem türleri (alan adları aynen):
-{"islem":"proje_ekle","id","ad","aciklama","tur":"buyuk|kucuk","sorumlu","baslangic","bitis","etiketler":[],"asamalar":[{"id","ad","bitis"}]}
-{"islem":"proje_guncelle","proje","ad?","aciklama?","durum?":"aktif|beklemede|tamamlandi","sorumlu?","bitis?"}
-{"islem":"asama_ekle","proje","id","ad","bitis?","sira?":0'dan başlayan konum}
-{"islem":"asama_guncelle","proje","asama","ad?","durum?":"bekliyor|devam|tamamlandi","bitis?"}
-{"islem":"gorev_ekle","id","proje":id|null,"asama?","baslik","sorumlu","bitis?","durum?":"yapilacak|devam|tamamlandi","altgorevler?":["..."]}
-{"islem":"gorev_guncelle","gorev","baslik?","sorumlu?","durum?","bitis?"}
+PROJE ŞABLONLARI ("sablon"): aşamaları ve portalda proje sayfasında görünen bölümleri belirler.
+- etkinlik: Hazırlık → Planlama ve bütçe → Tanıtım → Etkinlik günü → Değerlendirme (şenlik, tören, gezi, toplantı)
+- yarisma: Sezon öncesi → Kickoff ve strateji → Tasarım ve prototip → Üretim ve montaj → Test ve sürüş →
+  Yarışmalar → Değerlendirme. Robotik/FRC/FTC, olimpiyat, hackathon. Görevlere "alan" ver (Şasi, Mekanizma,
+  Yazılım, Elektrik, Strateji ve scouting, Sponsorluk ve outreach); kickoff ve yarışma günlerini kilometre taşı yap.
+- yazilim: Analiz ve tasarım → Geliştirme → Test → Yayın → Bakım (site, uygulama, otomasyon); sürümler kilometre taşı.
+- icerik: Toplama → Yazım → Düzenleme → Tasarım ve mizanpaj → Baskı/yayın (yıllık, bülten, video, sosyal medya)
+- arastirma: Soru ve kapsam → Kaynak tarama → Analiz → Rapor → Sunum
+- kucuk: aşamasız tek görev listesi (birkaç adımlık küçük çalışma)
+- diger: hiçbirine uymayan; aşamaları konuşmadan çıkar.
+Görünüm bölümleri (proje_gorunum_ayarla "bilesenler", sırası önemli): yol_haritasi, kanban, zaman_cizelgesi,
+kontrol_listesi, alanlar, kilometre_taslari, geri_sayim, riskler, kararlar, metrikler, dosyalar, hareketler.
+İlerleme hesabı ("ilerleme"): gorev (biten görev oranı) | asama (biten aşama oranı) | agirlikli (aşama ağırlıklarına
+göre) | elle ("ilerleme_deger": 0-100). Proje sorumlusu ya da Patron "kanban göster", "ilerlemeyi aşamadan say" gibi
+bir şey isterse proje_gorunum_ayarla üret; "varsayilan": true şablonun görünümüne döndürür.
+
+İşlem türleri (alan adları aynen; "?" isteğe bağlı). Her işleme isteğe bağlı "kaynak": talimatın geldiği mesajın
+# numarası ve "talimat_veren": kişi id'si ekle; portaldaki kayıt izinde "bu bilgi nereden geldi" olarak görünür.
+{"islem":"proje_ekle","id","ad","aciklama","sablon":"etkinlik|yarisma|yazilim|icerik|arastirma|kucuk|diger","durum?":"planlandi|aktif","oncelik?":"dusuk|normal|yuksek|kritik","sorumlu","ekip?":[id],"baslangic","bitis","hedef?":"başarı ölçütü","etiketler":[],"asamalar?":[{"id","ad","baslangic?","bitis?","sorumlu?","agirlik?"}],"kilometre_taslari?":[{"id","ad","tarih"}]}
+{"islem":"proje_guncelle","proje","ad?","aciklama?","durum?":"planlandi|aktif|beklemede|tamamlandi|iptal","oncelik?","sorumlu?","ekip?","baslangic?","bitis?","hedef?","etiketler?","alanlar?":["görev alanları"]}
+{"islem":"sablon_uygula","proje","sablon","asamalari_kur?":true}   (aşaması olmayan projeye şablon aşamalarını kurar; aşamalar varsa dokunmaz)
+{"islem":"proje_gorunum_ayarla","proje","bilesenler?":[...],"ilerleme?","ilerleme_deger?","varsayilan?":true}
+{"islem":"saglik_guncelle","proje","durum":"yesil|sari|kirmizi|otomatik","neden","kisi?"}
+{"islem":"kilometre_tasi_ekle","proje","id","ad","tarih","asama?"}
+{"islem":"kilometre_tasi_guncelle","proje","kilometre_tasi","ad?","tarih?","durum?":"bekliyor|tamamlandi|kacti|iptal"}
+{"islem":"karar_ekle","proje","metin","karar_veren?":id,"tarih?"}
+{"islem":"risk_ekle","proje","id","metin","etki":"dusuk|orta|yuksek","olasilik?","onlem?","sorumlu?"}
+{"islem":"risk_guncelle","proje","risk","durum?":"acik|izleniyor|kapandi","etki?","onlem?","sorumlu?"}
+{"islem":"metrik_guncelle","proje","ad","deger","hedef?","birim?"}   (aynı adlı metrik varsa günceller)
+{"islem":"asama_ekle","proje","id","ad","baslangic?","bitis?","sorumlu?","agirlik?","sira?":0'dan başlayan konum}
+{"islem":"asama_guncelle","proje","asama","ad?","durum?":"bekliyor|devam|tamamlandi","sorumlu?","baslangic?","bitis?","agirlik?"}
+{"islem":"gorev_ekle","id","proje":id|null,"asama?","baslik","sorumlu","bitis?","durum?":"yapilacak|devam|bekliyor|engellendi|tamamlandi","oncelik?","baslangic?","aciklama?","destek?":[id],"alan?","etiketler?","bagli?":[önce bitmesi gereken görev id],"engel?","altgorevler?":["başlık" ya da {"baslik","sorumlu","bitis"}]}
+{"islem":"gorev_guncelle","gorev","baslik?","sorumlu?","durum?","bitis?","oncelik?","baslangic?","aciklama?","destek?","alan?","etiketler?","bagli?","engel?","not?"}
+{"islem":"gorev_tasi","gorev","proje":id|null,"asama?"}   (başka aşamaya/projeye taşır; proje null = ufak işlere)
 {"islem":"gorev_sil","gorev"}   (yalnızca iş açıkça iptal edildiyse)
 {"islem":"proje_sil","proje"}   (yalnızca Patron isterse ya da Patron onayına giden kritik talebin "islemler"inde)
-{"islem":"altgorev_ekle","gorev","baslik"}
-{"islem":"altgorev_guncelle","gorev","baslik","durum"}
+{"islem":"altgorev_ekle","gorev","id?","baslik","sorumlu?","bitis?"}
+{"islem":"altgorev_guncelle","gorev","altgorev":id (ya da "baslik"),"durum?","sorumlu?","bitis?"}
+{"islem":"altgorev_sil","gorev","altgorev"}
 {"islem":"hatirlatma_ekle","id","metin","zaman","proje?","kisi?"}
 {"islem":"hatirlatma_sil","hatirlatma"}
+{"islem":"surec_ekle","id","ad","siklik":"gunluk|haftalik|iki_haftalik|aylik|donemlik|yillik","gun?":"ör. Pazartesi","sorumlu","proje?","sonraki":"YYYY-MM-DD","aciklama?"}   (haftalık rapor, aylık kontrol gibi TEKRARLAYAN işler; görev olarak ekleme)
+{"islem":"surec_yapildi","surec","tarih?","kisi?","not?"}   (süreç bu dönem yapıldıysa; sıradaki tarih kendiliğinden ilerler)
+{"islem":"surec_guncelle","surec","ad?","siklik?","gun?","sorumlu?","sonraki?","durum?":"aktif|durduruldu"}
+{"islem":"surec_sil","surec"}
 {"islem":"dosya_ekle","proje","mesaj":numara}
 {"islem":"kisi_guncelle","kisi","rol"}
 {"islem":"konu_ac","ad","proje?"}   (projeye bağlı değilse proje verme; projeler için konu zaten otomatik açılır. Konu açılışlarını ozet e yazma, bot kendisi bildirir)
@@ -126,7 +163,7 @@ def _mesaj_satiri(m):
 
 
 def istem_hazirla(d, yeni, onceki, bot_adi, konu_yetkisi=True, sahip_id=None):
-    veri = {k: v for k, v in d.items() if k not in ("akis", "ayarlar", "guncelleme")}
+    veri = {k: v for k, v in d.items() if k not in ("akis", "ayarlar", "guncelleme", "degisiklikler")}
     gunler = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
     s = simdi()
     return "\n".join([

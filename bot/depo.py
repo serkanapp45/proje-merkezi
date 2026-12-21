@@ -96,7 +96,7 @@ def mesaj_getir(no):
 
 # ---------- Portal verisi ----------
 
-SEMA_SURUM = 2
+SEMA_SURUM = 3  # v3: süreçler (tekrarlayan işler), sahipsiz akış kayıtlarının temizliği
 
 # Proje şablonları: varsayılan aşamalar, portalda proje sayfasında görünecek bölümler
 # (sırasıyla) ve ilerlemenin nasıl hesaplanacağı. Köle proje açarken birini seçer;
@@ -116,7 +116,7 @@ SABLONLAR = {
         "asamalar": ["Sezon öncesi hazırlık", "Kickoff ve strateji", "Tasarım ve prototip", "Üretim ve montaj",
                      "Test ve sürüş antrenmanı", "Yarışmalar", "Sezon değerlendirmesi"],
         "alanlar": ["Şasi", "Mekanizma", "Yazılım", "Elektrik", "Strateji ve scouting", "Sponsorluk ve outreach"],
-        "bilesenler": ["geri_sayim", "kilometre_taslari", "yol_haritasi", "alanlar", "kanban", "riskler",
+        "bilesenler": ["geri_sayim", "kilometre_taslari", "yol_haritasi", "alanlar", "riskler",
                        "metrikler", "kararlar", "dosyalar", "hareketler"],
         "ilerleme": "agirlikli",
     },
@@ -155,7 +155,7 @@ SABLONLAR = {
 
 def bos_durum():
     return {"sema_surum": SEMA_SURUM, "guncelleme": simdi_metin(), "kisiler": [], "projeler": [], "isler": [],
-            "hatirlatmalar": [], "akis": [], "degisiklikler": [], "ayarlar": {}}
+            "hatirlatmalar": [], "surecler": [], "akis": [], "degisiklikler": [], "ayarlar": {}}
 
 
 def _altgorevleri_duzelt(g):
@@ -165,10 +165,15 @@ def _altgorevleri_duzelt(g):
 
 
 def sema_yukselt(d):
-    """Eski (v1) veriyi v2'ye taşır. Eksik alanları ekler, var olanlara dokunmaz; tekrar çalıştırmak zararsızdır."""
-    for alan, bos in (("kisiler", []), ("projeler", []), ("isler", []), ("hatirlatmalar", []),
+    """Eski veriyi güncel şemaya taşır. Eksik alanları ekler, var olanlara dokunmaz; tekrar çalıştırmak zararsızdır."""
+    for alan, bos in (("kisiler", []), ("projeler", []), ("isler", []), ("hatirlatmalar", []), ("surecler", []),
                       ("akis", []), ("degisiklikler", []), ("ayarlar", {})):
         d.setdefault(alan, bos)
+    # Silinmiş projelere ait eski akış kayıtları portalda boşa görünmesin
+    proje_idleri = {p.get("id") for p in d["projeler"]}
+    d["akis"] = [a for a in d["akis"] if not a.get("proje") or a["proje"] in proje_idleri]
+    for s in d["surecler"]:
+        s.setdefault("gecmis", [])
     for p in d["projeler"]:
         if not p.get("kategori"):
             p["kategori"] = "kucuk" if p.get("tur") == "kucuk" else "diger"
@@ -270,6 +275,19 @@ GOREV_ALANLARI = ["baslik", "aciklama", "sorumlu", "destek", "durum", "oncelik",
 PROJE_ALANLARI = ["ad", "aciklama", "durum", "oncelik", "sorumlu", "ekip", "baslangic", "bitis", "etiketler",
                   "hedef", "alanlar", "kategori", "tur"]
 ASAMA_ALANLARI = ["ad", "durum", "sorumlu", "baslangic", "bitis", "agirlik"]
+SUREC_SIKLIKLARI = {"gunluk", "haftalik", "iki_haftalik", "aylik", "donemlik", "yillik"}
+_SIKLIK_GUN = {"gunluk": 1, "haftalik": 7, "iki_haftalik": 14}
+
+
+def _sonraki_tarih(tarih, siklik):
+    """Sürecin bir sonraki yapılış tarihi (YYYY-MM-DD)."""
+    t = datetime.strptime(tarih[:10], "%Y-%m-%d")
+    if siklik in _SIKLIK_GUN:
+        return (t + timedelta(days=_SIKLIK_GUN[siklik])).strftime("%Y-%m-%d")
+    ay = {"aylik": 1, "donemlik": 6, "yillik": 12}.get(siklik, 1)
+    y, m = divmod(t.month - 1 + ay, 12)
+    gun = min(t.day, 28)
+    return f"{t.year + y:04d}-{m + 1:02d}-{gun:02d}"
 
 
 def _bul(liste, kimlik):
@@ -297,6 +315,7 @@ def _tum_idler(d):
         ids.add(g.get("id"))
         ids |= {a.get("id") for a in g.get("altgorevler") or []}
     ids |= {h.get("id") for h in d["hatirlatmalar"]}
+    ids |= {s.get("id") for s in d.get("surecler", [])}
     ids.discard(None)
     return ids
 
@@ -385,7 +404,11 @@ def _yeni_asama(d, a, n, varsayilan_durum=None):
 def _yeni_altgorev(d, g, a):
     if isinstance(a, str):
         a = {"baslik": a}
-    return {"id": _yeni_id(d, a.get("id"), f"{g['id']}-a"), "baslik": a["baslik"], "durum": a.get("durum", "yapilacak"),
+    mevcut = {x.get("id") for x in g.get("altgorevler") or []}
+    kimlik, n = a.get("id"), len(mevcut) + 1
+    while not kimlik or kimlik in mevcut:
+        kimlik, n = f"{g['id']}-a{n}", n + 1
+    return {"id": _yeni_id(d, kimlik, "a"), "baslik": a["baslik"], "durum": a.get("durum", "yapilacak"),
             "sorumlu": a.get("sorumlu"), "bitis": a.get("bitis")}
 
 
@@ -452,7 +475,43 @@ def islem_uygula(d, i):
         p = _proje(d, i["proje"])
         d["projeler"].remove(p)
         d["hatirlatmalar"] = [h for h in d["hatirlatmalar"] if h.get("proje") != p["id"]]
+        d["akis"] = [a for a in d["akis"] if a.get("proje") != p["id"]]
+        for s in d.get("surecler", []):
+            if s.get("proje") == p["id"]:
+                s["proje"] = None
         return {"proje": p["id"], "hedef": p["ad"]}
+
+    if tur == "surec_ekle":
+        _durum_kontrol(i.get("siklik"), SUREC_SIKLIKLARI, "süreç sıklığı")
+        if i.get("proje"):
+            _proje(d, i["proje"])
+        s = {"id": _yeni_id(d, i.get("id"), "s"), "ad": i["ad"], "aciklama": i.get("aciklama", ""),
+             "siklik": i.get("siklik") or "haftalik", "gun": i.get("gun"), "sorumlu": i.get("sorumlu"),
+             "proje": i.get("proje"), "durum": "aktif", "son": None,
+             "sonraki": i.get("sonraki") or i.get("baslangic") or bugun, "gecmis": []}
+        d.setdefault("surecler", []).append(s)
+        return {"proje": s["proje"], "hedef": s["ad"]}
+
+    if tur == "surec_guncelle":
+        s = _sart(_bul(d.get("surecler", []), i["surec"]), "süreç", i["surec"])
+        _durum_kontrol(i.get("siklik"), SUREC_SIKLIKLARI, "süreç sıklığı")
+        _durum_kontrol(i.get("durum"), {"aktif", "durduruldu"}, "süreç")
+        return {"proje": s.get("proje"), "hedef": s["ad"],
+                "alanlar": _guncelle(s, i, ["ad", "aciklama", "siklik", "gun", "sorumlu", "proje", "durum", "sonraki"])}
+
+    if tur == "surec_yapildi":
+        s = _sart(_bul(d.get("surecler", []), i["surec"]), "süreç", i["surec"])
+        tarih = i.get("tarih") or bugun
+        s.setdefault("gecmis", []).insert(0, {"tarih": tarih, "kisi": i.get("kisi"), "not": i.get("not")})
+        s["gecmis"] = s["gecmis"][:52]
+        eski = s.get("sonraki")
+        s["son"], s["sonraki"] = tarih, i.get("sonraki") or _sonraki_tarih(tarih, s.get("siklik"))
+        return {"proje": s.get("proje"), "hedef": s["ad"], "alanlar": {"sonraki": [eski, s["sonraki"]]}}
+
+    if tur == "surec_sil":
+        s = _sart(_bul(d.get("surecler", []), i["surec"]), "süreç", i["surec"])
+        d["surecler"].remove(s)
+        return {"proje": s.get("proje"), "hedef": s["ad"]}
 
     if tur == "sablon_uygula":
         p = _proje(d, i["proje"])
@@ -695,7 +754,7 @@ def geri_al(kayit_id):
     if k["tur"] == "portal":
         eski = json.loads((GECMIS / f"{kayit_id}.json").read_text(encoding="utf-8"))
         d = yukle()
-        for alan in ("projeler", "isler", "hatirlatmalar", "akis", "degisiklikler"):
+        for alan in ("projeler", "isler", "hatirlatmalar", "surecler", "akis", "degisiklikler"):
             d[alan] = eski.get(alan, [])
         kaydet(d)
         sonrakiler = sum(1 for x in liste[liste.index(k) + 1:] if x["tur"] == "portal" and not x["geri_alindi"])
