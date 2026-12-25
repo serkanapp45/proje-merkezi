@@ -1,5 +1,5 @@
 {
- "guncelleme": "2026-12-21T23:45:37",
+ "guncelleme": "2026-12-25T23:02:54",
  "kisiler": [
   {
    "id": "6750523288",
@@ -52,6 +52,33 @@
     "ilerleme_deger": 0
    },
    "konu_id": 72
+  },
+  {
+   "id": "hastane-kalp-egitimi",
+   "ad": "Hastanede kalp hastası çocuklara eğitim",
+   "aciklama": "IRS takımı 25 Aralık 2026'da hastaneye giderek kalp hastası çocuklara eğitim verdi. Sosyal medyada bu etkinlikle ilgili paylaşım yapılıp yapılmadığı kontrol ediliyor.",
+   "durum": "tamamlandi",
+   "oncelik": "normal",
+   "sorumlu": "6750523288",
+   "ekip": [],
+   "baslangic": "2026-12-25",
+   "bitis": "2026-12-25",
+   "hedef": "Etkinliğin kayda geçmesi ve sosyal medyada paylaşılması",
+   "etiketler": [
+    "outreach",
+    "sosyal sorumluluk",
+    "hastane"
+   ],
+   "asamalar": [],
+   "dosyalar": [],
+   "kilometre_taslari": [],
+   "kararlar": [],
+   "riskler": [],
+   "metrikler": [],
+   "sablon": "kucuk",
+   "kategori": "kucuk",
+   "tur": "kucuk",
+   "gercek_bitis": "2026-12-25"
   }
  ],
  "isler": [],
@@ -62,10 +89,16 @@
    "zaman": "2026-12-24T09:00:00",
    "proje": "mezun-alimi",
    "kisi": "6750523288",
-   "gonderildi": false
+   "gonderildi": true
   }
  ],
  "akis": [
+  {
+   "kisi": "6750523288",
+   "proje": "hastane-kalp-egitimi",
+   "metin": "hastanede kalp hastası çocuklara verilen eğitim etkinliğini projeye ekledi",
+   "zaman": "2026-12-25T23:02:54"
+  },
   {
    "kisi": "6750523288",
    "proje": "mezun-alimi",
@@ -74,6 +107,29 @@
   }
  ],
  "degisiklikler": [
+  {
+   "zaman": "2026-12-25T23:02:54",
+   "islem": "proje_guncelle",
+   "proje": "hastane-kalp-egitimi",
+   "hedef": "Hastanede kalp hastası çocuklara eğitim",
+   "alanlar": {
+    "durum": [
+     "aktif",
+     "tamamlandi"
+    ]
+   },
+   "kaynak": 47,
+   "kisi": "6750523288"
+  },
+  {
+   "zaman": "2026-12-25T23:02:54",
+   "islem": "proje_ekle",
+   "proje": "hastane-kalp-egitimi",
+   "hedef": "Hastanede kalp hastası çocuklara eğitim",
+   "alanlar": {},
+   "kaynak": 47,
+   "kisi": "6750523288"
+  },
   {
    "zaman": "2026-12-21T23:45:37",
    "islem": "surec_ekle",
